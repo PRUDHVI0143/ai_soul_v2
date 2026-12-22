@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="assets/ultron-banner.png" alt="Open Ultron: the glowing red neural orb next to the word ULTRON" width="820">
+# Soul AI (`ai_soul_v2`)
 
-# Talk to your PC. It answers. Then it does the work.
+### Talk to your PC. It sees. It answers. Then it does the work.
 
-### One free, open-source Windows app: a full voice assistant **and** Pilot, an AI that drives your PC by voice. A free alternative to OpenAI's Skydive.
+#### One free, open-source Windows app: a local-first voice assistant, Vision Mode, Pilot desktop automation, backend PC maintenance, and interactive desktop companions.
 
 | 🎙️ **Ask it anything** | 🖱️ **Let it take the mouse** |
 | :---: | :---: |
-| <img src="assets/ultron-demo.gif" alt="The Ultron neural orb reacting to the wake word, listening, thinking and speaking" width="400"> | <img src="assets/pilot-demo.gif" alt="Pilot mode: an AI cursor clicks Calculator's buttons by itself and gets 42, then 56" width="400"> |
-| *"Ultron, what's the weather, and when's my first meeting?"*<br>A spoken answer in a second or two. | *"Ultron, pilot mode. Add 12 and 30."* Then: *"Now multiply 7 by 8."*<br>An AI cursor clicks it all. Nobody touches the mouse. |
+| <img src="assets/ultron-demo.gif" alt="The Soul neural orb reacting to the wake word, listening, thinking and speaking" width="400"> | <img src="assets/pilot-demo.gif" alt="Pilot mode: an AI cursor clicks Calculator's buttons by itself and gets 42, then 56" width="400"> |
+| *"Soul, what's the weather, and when's my first meeting?"*<br>A spoken answer in a second or two. | *"Soul, pilot mode. Add 12 and 30."* Then: *"Now multiply 7 by 8."*<br>An AI cursor clicks it all. Nobody touches the mouse. |
 
-**One repo. $0. Windows 10/11. With Voice ID, it answers to you, not the TV.**
+**One repo. \$0. Windows 10/11. With Voice ID, it answers to you, not the TV.**
 
-[![Stars](https://img.shields.io/github/stars/codeWithNitish01/OpenUltron?style=social)](https://github.com/codeWithNitish01/OpenUltron/stargazers)
+[![Stars](https://img.shields.io/github/stars/PRUDHVI0143/ai_soul_v2?style=social)](https://github.com/PRUDHVI0143/ai_soul_v2/stargazers)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#quick-start)
 [![Price](https://img.shields.io/badge/price-%240-brightgreen)](#is-it-really-free)
@@ -27,71 +27,71 @@
 
 ## What you can say
 
-Wake it with **"Ultron"**. Ask, and it answers out loud. Say **"pilot mode"**, and it takes the mouse.
+Wake it with **"Soul"**. Ask, and it answers out loud. Say **"vision mode"** to show it something, or **"pilot mode"** to let it take the mouse.
 
 | You say | What happens |
 |---|---|
-| 🌦️ *"Ultron, what's the weather, and when's my first meeting?"* | Answers out loud from your Google Calendar and the forecast. |
-| ⏰ *"Ultron, remind me to call Mom at 7."* | Sets the reminder. You get it at 7. |
-| 👀 *"Ultron, what's on my screen?"* | A **local** vision model looks and explains. The screenshot never leaves your PC. |
-| 📧 *"Ultron, any new mail from my boss?"* | Reads your Gmail and can draft a reply. It never sends mail on its own. |
+| 🌦️ *"Soul, what's the weather, and when's my first meeting?"* | Answers out loud from your Google Calendar and the forecast. |
+| ⏰ *"Soul, remind me to call Mom at 7."* | Sets the reminder. You get it at 7. |
+| 👁️ *"Soul, vision mode — read the label on this bottle."* | Captures one webcam frame, answers directly via cloud or local `qwen3.5:2b`, and keeps camera text isolated as untrusted data. |
+| 🧹 *"Soul, clean the recycle bin."* / *"clean temp files."* | Inspects item count and size, asks confirmation first, verifies completion, and reports locked/admin-only files honestly. |
+| 👀 *"Soul, what's on my screen?"* | A **local** vision model looks and explains. The screenshot never leaves your PC. |
+| 📧 *"Soul, any new mail from my boss?"* | Reads your Gmail and can draft a reply. It never sends mail on its own. |
 | 🎟️ *(example)* *"Pilot mode. Find flights from Hyderabad to Delhi this Friday."* | Opens the travel site, types the cities and date, hits **Search**. You pick the seat and pay. |
 | ✍️ *(example)* *"Pilot mode. Post on X: I just taught my PC to listen to me."* | Writes the post in your open X tab, then waits for your **"yes"** before it hits Post. |
 | 🎵 *(example)* *"Pilot mode. Open YouTube and play lo-fi music."* | Switches to YouTube, searches, clicks play. |
 
-<sub>The Calculator run at the top is the only recorded Pilot demo so far. The Pilot rows marked "example" are things you can ask of what you can ask; how far it gets on a busy website depends on the site and the free model you use.</sub>
-
-**No internet?** The voice assistant keeps working on a local model. **Someone else talking?** It ignores them: Voice ID only answers you.
+**No internet?** The voice assistant and Vision Mode keep working on a local Ollama model. **Someone else talking?** It ignores them: Voice ID only answers you.
 
 ---
 
 ## Why one repo beats three apps
 
-You don't need a voice assistant from one project, a "computer use" agent from another and a paid plan for the good model. Ultron is all of it, in one install:
+You don't need a voice assistant from one project, a computer-use agent from another, and a paid plan for a good model. Soul AI brings it all into one install:
 
-- 🎙️ **A real voice assistant.** Offline "Ultron" wake word, offline speech-to-text, spoken answers in a second or two, reminders, calendar, Gmail, web search, memory.
-- 🖱️ **An AI that drives your PC.** Pilot reads the buttons on screen by name, the way a screen reader does, and clicks them for you. It's a free alternative to OpenAI's Skydive, and it runs on Windows today.
+- 🎙️ **A real voice assistant.** Offline wake word, offline speech-to-text, spoken answers, reminders, calendar, Gmail, web search, and memory.
+- 👁️ **Vision Mode.** Single-frame webcam Q&A, label OCR, sandboxed MediaPipe hand gestures and object brackets, mirror toggle, Spacebar capture, and Document Picture-in-Picture mini camera.
+- 🖱️ **An AI that drives your PC.** Pilot reads the buttons on screen by name and clicks them for you on Windows today.
+- 🛠️ **Safe backend PC maintenance.** Verified Recycle Bin check/empty, honest temp-file cleanup, DNS cache flush with elevation awareness, clipboard clear, startup app listing, CPU/RAM/disk/battery telemetry with top memory apps, and allowlisted terminal checks.
 - 💸 **Free.** Free NVIDIA and OpenRouter models, or a local model on your own PC. No credit card, no subscription.
-- 🔐 **It answers to you.** Voice ID learns your voice on your PC and ignores voices it doesn't recognise as yours, like the TV, a YouTube video or a friend shouting "Ultron".
-- 🛑 **You stay in charge.** Press **Esc twice** or move your mouse and Pilot stops. It asks before anything that deletes, sends, buys or installs, and it refuses to type passwords or card numbers.
+- 🔐 **It answers to you.** Voice ID learns your voice on your PC and ignores other voices like TV or YouTube audio.
+- 🛑 **You stay in charge.** Press **Esc twice** or move your mouse and Pilot stops. It asks before anything that deletes, sends, buys, or installs, and refuses to type passwords or card numbers.
 - 🧑‍💻 **Open source.** Apache 2.0. Read every line, change anything, ship your own.
-
-If you want AI that works for you and not for a subscription, **a ⭐ is how more people find it.**
 
 ---
 
 ## Pilot vs. OpenAI Skydive
 
-| | OpenAI Skydive | **Open Ultron** |
+| | OpenAI Skydive | **Soul AI** |
 |---|---|---|
 | Price | Paid ChatGPT Pro or Business Premium plan | **Free** |
 | Runs on | macOS (Windows "soon") | **Windows 10/11** |
 | Region limits | Pro: not yet in the EEA, UK or Switzerland | **None from us** |
 | Open source | No | **Yes, Apache 2.0** |
-| Works without internet | Not stated | **The voice assistant does** (local model). Pilot needs a model to plan clicks. |
+| Works without internet | Not stated | **Voice and Vision Mode do** (local model). Pilot needs a model to plan clicks. |
 | How it sees your screen | Live video of your whole desktop | Button and field names as text, plus one picture of a window only when an icon has no name |
 | Asks before risky actions | Yes | Yes |
 | Stop it | Esc twice, or take the mouse | Esc twice, or move the mouse |
 | Ignores other voices | Not stated | **Yes** |
 
-<sub>Skydive details from [OpenAI's announcement](https://openai.com/index/meet-skydive/), checked December 17, 2026. We haven't raced them, so we don't claim Pilot is faster. Open Ultron is not affiliated with OpenAI.</sub>
+<sub>Skydive details from [OpenAI's announcement](https://openai.com/index/meet-skydive/), checked December 17, 2026. Soul AI is not affiliated with OpenAI.</sub>
 
 ---
 
 ## Quick start
 
-You need **Windows 10/11**, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js 22+](https://nodejs.org) and a microphone.
+You need **Windows 10/11**, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js 22+](https://nodejs.org), and a microphone.
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/PRUDHVI0143/ai_soul_v2.git
+cd ai_soul_v2
 uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser
 cd frontend && npm install && cd ..
 ```
 
-Grab a free key at **[build.nvidia.com](https://build.nvidia.com)** (starts with `nvapi-`) and set up the free model router in [steps 3 and 4](#3-free-nvidia-nemotron-api-key). Then double-click **`Start Ultron.cmd`** and try:
+Grab a free key at **[build.nvidia.com](https://build.nvidia.com)** (starts with `nvapi-`) and set up the free model router in [steps 3 and 4](#3-free-nvidia-nemotron-api-key). Then double-click **`Start Soul.cmd`** (or **`Soul Terminal.cmd`** for the CLI) and try:
 
-> **"Ultron, what's the weather?"** … then **"Ultron, pilot mode. Open Calculator and add 12 and 30."**
+> **"Soul, what's the weather?"** … then **"Soul, pilot mode. Open Calculator and add 12 and 30."**
 
 Pilot looks at up to 8 screens per request. For a long job it stops and asks; say *"keep going"* and it carries on.
 
@@ -99,29 +99,33 @@ Pilot looks at up to 8 screens per request. For a long job it stops and asks; sa
 
 ## Everything it does
 
-- 🎙️ **Hands-free.** Offline "Ultron" wake word, offline speech-to-text, a deep metallic voice.
-- ⚡ **Instant commands.** Time, volume, media, brightness, lock and opening apps run in about 0.1 s with no AI call at all.
-- 🧰 **Real tools.** Weather, web search, reminders and a morning brief, Google Calendar, Gmail (read and draft), memory, files, clipboard, browser automation, "what's on my screen".
-- 🖱️ **Pilot mode.** Drives any Windows app or website by voice, reusing the windows and tabs you already have open.
-- 🏠 **Works offline.** No internet? It falls back to a local [Ollama](https://ollama.com) model that runs on a 4 GB GPU.
-- 🆓 **Any brain you like.** Free NVIDIA Nemotron and OpenRouter models by default, or your own key for Gemini, OpenAI, Claude, GLM, DeepSeek or any OpenAI-compatible service.
-- 📱 **Telegram.** Send a text or a voice note from your phone, get a voice reply back.
-- 🔴 **Looks the part.** A floating orb on your desktop and a full-screen sci-fi HUD. Prefer a face? Say *"humanoid mode"*.
+- 🎙️ **Hands-free voice.** Offline wake word, offline speech-to-text, Edge or offline Windows voice output.
+- 👁️ **Vision Mode.** Single-frame webcam Q&A and label OCR with concise local `qwen3.5:2b` fallback, sandboxed MediaPipe hand gestures and corner brackets, `⇄ Mirror on / Unmirrored` toggle with accurate overlay alignment, Spacebar capture, and Document Picture-in-Picture mini camera.
+- 🛠️ **Backend PC tasks.** Check/empty Recycle Bin (native Windows Shell API with post-action verification), honest temp-file cleanup (`Windows\Temp` elevation notice), DNS cache flush, clipboard clear, startup apps list, CPU/RAM/disk/battery + top memory apps, and allowlisted terminal checks.
+- ⚡ **Instant commands.** Time, date, volume, media, brightness, lock, system status, Recycle Bin, and opening apps run in milliseconds without an LLM round.
+- 🧰 **Real tools.** Weather, web search, reminders and a morning brief, Google Calendar, Gmail (read and draft), memory, local RAG knowledge base, files, browser automation, and *"what's on my screen"*.
+- 🖱️ **Pilot mode.** Drives any Windows app or website by voice, reusing open windows and tabs.
+- 🐼 **Desktop companions.** Interactive floating companions (`Piko`, `Miso`, `Mochi`, `Kiki`) plus the **`soul`** terminal CLI and the in-app **`/about`** page.
+- 🏠 **Works offline.** Falls back automatically to a local [Ollama](https://ollama.com) model.
+- 🆓 **Any brain you like.** Free NVIDIA Nemotron and OpenRouter models by default, or your own key for Gemini, OpenAI, Claude, GLM, DeepSeek, or any OpenAI-compatible service.
+- 📱 **Telegram.** Send a text or voice note from your phone and get a voice reply back.
+- 🔴 **Looks the part.** A floating orb on your desktop and a full-screen HUD. Prefer a face? Say *"humanoid mode"*.
 
 <div align="center">
-<img src="assets/ultron-looks.png" alt="The Ultron HUD: the red neural orb on the left, the humanoid Sentinel hologram on the right" width="820">
+<img src="assets/ultron-looks.png" alt="The Soul HUD: the red neural orb on the left, the humanoid Sentinel hologram on the right" width="820">
 </div>
 
 ---
 
 ## Privacy
 
-- Everything listens on `127.0.0.1` only. Telemetry from upstream is switched off.
-- Your wake word, speech-to-text and voiceprint stay on your PC. Only the text of your request goes to the AI model you chose, and the voice assistant can run fully local.
-- API keys, one-time codes and card numbers are scrubbed before anything reaches a cloud model.
-- "What's on my screen" uses a **local** vision model; those screenshots never leave your PC.
-- When you ask about your mail, calendar or the web, that text goes to the model you chose, like any request.
-- Pilot's driver is a free cloud model by default; you can point `ULTRON_PILOT_MODEL` at another one. Pilot sends the AI the **names** of the buttons on screen. Only to click an icon with no name does it send one picture of that one window to a free cloud vision model, never while a password field is showing, and Ultron doesn't log the picture. That model provider's own policy applies.
+- Everything listens on `127.0.0.1` only. Upstream telemetry is switched off.
+- Your wake word, speech-to-text, and voiceprint stay on your PC. Only the text of your request goes to the AI model you chose, and the voice assistant can run fully local.
+- API keys, one-time codes, and card numbers are scrubbed before anything reaches a cloud model.
+- Camera frames in Vision Mode are sent only when you ask (never recorded or saved), and camera text is tagged as untrusted data so text held up to the webcam cannot trigger approvals or instant commands.
+- *"What's on my screen"* uses a **local** vision model; those screenshots never leave your PC.
+- Destructive or side-effect actions (emptying Recycle Bin, deleting temp files, clearing clipboard, closing apps, sending mail) require explicit confirmation first (`yes`/`y`/`s`/`ok`/`proceed` or `cancel`).
+- Pilot's driver is a free cloud model by default; you can point `ULTRON_PILOT_MODEL` at another one. Pilot sends the AI the **names** of the buttons on screen. Only to click an icon with no name does it send one picture of that one window to a free cloud vision model, never while a password field is showing, and Soul does not log the picture. That model provider's own policy applies.
 
 Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vulnerability? Please open a private security advisory instead of a public issue.
 
@@ -133,7 +137,7 @@ Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vulnera
 ## How it fits together
 
 ```
- you ──voice──▶ orb / HUD ──▶ Ultron server (127.0.0.1:8000)
+ you ──voice──▶ orb / HUD ──▶ Soul server (127.0.0.1:8000)
                                    │
                                    ├──▶ OmniRoute (127.0.0.1:20128) ──▶ NVIDIA Nemotron (free)
                                    │                                 └─▶ OpenRouter :free models
@@ -144,7 +148,7 @@ Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vulnera
 
 | | |
 |---|---|
-| OS | Windows 10/11 for the desktop orb, Pilot and PC control. The server, CLI and HUD also run on macOS/Linux. |
+| OS | Windows 10/11 for the desktop orb, companions, Pilot, and PC control. The server, CLI, and HUD also run on macOS/Linux. |
 | Python | 3.11 – 3.13 |
 | [uv](https://docs.astral.sh/uv/getting-started/installation/) | Python package manager |
 | [Node.js](https://nodejs.org) 22+ | HUD frontend + OmniRoute |
@@ -157,8 +161,8 @@ Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vulnera
 > For a non-interactive / agent-driven setup checklist, see [`docs/getting-started/voice-assistant.md`](docs/getting-started/voice-assistant.md).
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/PRUDHVI0143/ai_soul_v2.git
+cd ai_soul_v2
 uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser --group desktop-native
 cd frontend && npm install && cd ..
 ```
@@ -180,9 +184,9 @@ Drop `--group desktop-native` if you do not have Rust installed; everything stil
    ollama run qwen3.5:2b "Say hi in five words"
    ```
 
-Want a different local model? Pull it and set `OMNIROUTE_LOCAL_FALLBACK=<model>` (step 5). The same model is used for "what's on my screen" unless you set `ULTRON_VISION_MODEL`.
+Want a different local model? Pull it and set `OMNIROUTE_LOCAL_FALLBACK=<model>` (step 5). The same model is used for Vision Mode and *"what's on my screen"* unless you set `ULTRON_VISION_MODEL`.
 
-**Fully offline?** Skip steps 3–4. Ultron answers from Ollama whenever OmniRoute is unreachable. Expect slower replies (≈2–3 s to first word on a mid-range GPU vs. under 1 s on the cloud).
+**Fully offline?** Skip steps 3–4. Soul answers from Ollama whenever OmniRoute is unreachable.
 
 ## 3. Free NVIDIA Nemotron API key
 
@@ -193,13 +197,13 @@ NVIDIA hosts Nemotron models for free (rate-limited) on its developer API.
 3. Click **Get API Key** (sometimes shown as *Generate API Key*) and copy the key. It starts with `nvapi-`.
 4. Keep it somewhere safe. You will paste it into OmniRoute in the next step, and optionally into `cloud-keys.env`.
 
-**Optional second provider: OpenRouter.** Sign in at [openrouter.ai](https://openrouter.ai), open **Keys** → **Create Key** (starts with `sk-or-`). Models whose name ends in `:free` cost nothing. Having two providers means one being rate-limited does not stop Ultron.
+**Optional second provider: OpenRouter.** Sign in at [openrouter.ai](https://openrouter.ai), open **Keys** → **Create Key** (starts with `sk-or-`). Models whose name ends in `:free` cost nothing. Having two providers means one being rate-limited does not stop Soul.
 
 > Free tiers change. If a model disappears, pick another free one in OmniRoute; no code changes needed.
 
 ## 4. OmniRoute (free model router)
 
-OmniRoute is a local OpenAI-compatible gateway. Ultron sends every chat to it, and it tries your free models in order, falling back automatically.
+OmniRoute is a local OpenAI-compatible gateway. Soul sends every chat to it, and it tries your free models in order, falling back automatically.
 
 1. Install and start it:
 
@@ -212,10 +216,10 @@ OmniRoute is a local OpenAI-compatible gateway. Ultron sends every chat to it, a
 
 2. Open the dashboard at **http://127.0.0.1:20128**.
 3. Under providers, add **NVIDIA** with your `nvapi-…` key, and **OpenRouter** with your `sk-or-…` key if you have one.
-4. Create a **combo** named exactly **`ultron-free`** and add models in this order:
+4. Create a **combo** named exactly **`ultron-free`** (legacy internal combo ID) and add models in this order:
    1. an NVIDIA Nemotron model (fast "lightning"/"nano" variants first, bigger ones second)
    2. one or two OpenRouter `:free` models
-5. Keep client API-key auth **off** for local use. Ultron calls OmniRoute from the same machine without a key.
+5. Keep client API-key auth **off** for local use. Soul calls OmniRoute from the same machine without a key.
 
 > **Keep OmniRoute's storage key stable.** OmniRoute encrypts saved provider keys. Put a fixed `STORAGE_ENCRYPTION_KEY` in `~/.omniroute/.env` (any long random string, e.g. `openssl rand -hex 32`). Without it, your saved keys become unreadable after a restart.
 
@@ -223,7 +227,7 @@ Using a different combo name? Set `OMNIROUTE_MODELS=<name>`. Pilot uses a free N
 
 ### Or skip OmniRoute: use Gemini, OpenAI, Claude, GLM or any other AI directly
 
-Put two lines in your keys file (step 5) and Ultron talks to that provider itself:
+Put two lines in your keys file (step 5) and Soul talks to that provider itself:
 
 ```ini
 ULTRON_PROVIDER=gemini
@@ -241,7 +245,7 @@ GEMINI_API_KEY=your-key
 | `nvidia` | `NVIDIA_API_KEY` | `nvidia/nemotron-3.5-lightning-30b-a3b` |
 | `custom` | `ULTRON_API_KEY`, plus `ULTRON_API_BASE=https://…/v1` | set `ULTRON_BRAIN_MODEL` |
 
-`custom` covers any other OpenAI-compatible service (Groq, Mistral, Together, LM Studio and so on). `ULTRON_BRAIN_MODEL=<model>` picks another model from your provider. If the provider fails, Ultron falls back to your local Ollama model. One provider at a time: for automatic failover between several, use OmniRoute.
+`custom` covers any other OpenAI-compatible service (Groq, Mistral, Together, LM Studio and so on). `ULTRON_BRAIN_MODEL=<model>` picks another model from your provider. If the provider fails, Soul falls back to your local Ollama model.
 
 ## 5. Your keys file
 
@@ -279,13 +283,15 @@ default_model = "ultron-free"
 
 ## 6. Run it
 
-**Windows (desktop app with the orb):**
+**Windows (desktop app with the orb & companions):**
 
 ```powershell
 .venv\Scripts\pythonw.exe -m ultron.ultron_desktop --open
 ```
 
-or double-click **`Start Ultron.cmd`**. This starts OmniRoute and the Ultron server hidden, shows the tray icon and floating orb, and opens the HUD. Right-click the orb or tray icon for options (mute mic, private offline voice, quit).
+or double-click **`Start Soul.cmd`**. This starts OmniRoute and the Soul server hidden, shows the tray icon and floating orb/companion, and opens the HUD. Right-click the orb or tray icon for options (mute mic, private offline voice, quit).
+
+For the terminal CLI, double-click **`Soul Terminal.cmd`** or run `.venv\Scripts\soul.exe status`.
 
 **Any OS (server + HUD in the browser):**
 
@@ -293,39 +299,36 @@ or double-click **`Start Ultron.cmd`**. This starts OmniRoute and the Ultron ser
 uv run ultron gui
 ```
 
-Then open **http://localhost:5173/ultron**.
-
-**Talk to it:** say **"Ultron"**, then your question. Or click the core in the HUD. Say **"pilot mode"** (or press **PILOT** in the HUD) to let it drive.
+Then open **http://localhost:5173/ultron** (and **http://localhost:5173/about** for the About page).
 
 > Only one listener runs at a time. While the HUD's mic is on, the floating orb pauses itself so you are not answered twice. Turn the HUD mic off (or close it) and the orb resumes within ~8 seconds.
 
-## More about the voice assistant
+## More about Soul
 
-- **Voice ID.** On first start Ultron asks you to read three short sentences and learns your voice. The voiceprint is a small file in `~/.openjarvis`, made by a local model, and never leaves your PC. Say "learn my voice" to redo it, or "forget my voice" to turn it off (both are also in Settings → Your voice).
-- **The neural orb.** The HUD's core is a live WebGL2 dust cloud: it ripples as you talk, folds tighter the harder Ultron thinks, spins two rings while a tool runs and pulses as it speaks. Open `/ultron?orbdemo` to tour every state; Settings → Core switches back to the classic sphere.
-- **Two looks.** Say *"Ultron, humanoid mode"* (or *"back to the orb"*), or pick it in Settings → Look. Your choice is remembered.
-- **Safety.** Approval gates on side effects, an action log, CSRF + DNS-rebinding protection. Your name is swapped in on your PC after the reply comes back, never sent to the model.
-- **The whole OpenJarvis framework.** Agents, skills, presets, memory backends, evals and the learning loop are all still here via the `ultron` CLI:
+- **Voice ID.** On first start Soul asks you to read three short sentences and learns your voice. The voiceprint is a small file in `~/.openjarvis`, made by a local model, and never leaves your PC. Say *"learn my voice"* to redo it, or *"forget my voice"* to turn it off (both are also in Settings → Your voice).
+- **The neural orb.** The HUD's core is a live WebGL2 dust cloud: it ripples as you talk, folds tighter the harder Soul thinks, spins two rings while a tool runs and pulses as it speaks. Open `/ultron?orbdemo` to tour every state; Settings → Core switches back to the classic sphere.
+- **Two looks.** Say *"Soul, humanoid mode"* (or *"back to the orb"*), or pick it in Settings → Look. Your choice is remembered.
+- **Safety.** Approval gates on side effects, an action log, camera prompt-injection isolation, CSRF + DNS-rebinding protection. Your name is swapped in on your PC after the reply comes back, never sent to the model.
+- **The whole framework.** Agents, skills, presets, memory backends, evals, and the learning loop are available via the `soul` and `ultron` CLIs:
 
   ```bash
+  uv run soul status                # check services and companion status
   uv run ultron                     # chat in the terminal
   uv run ultron init --preset deep-research --force
   uv run ultron ask "Summarize this repo"
   uv run ultron doctor              # check your setup
   ```
 
-  Presets (`morning-digest-*`, `deep-research`, `code-assistant`, `scheduled-monitor`, `chat-simple`), skills, memory, agents and evals are documented in [`docs/`](docs/).
-
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Orb doesn't react to "Ultron" | A HUD tab is listening (see the note above), or the wrong mic is picked. Check `~/.openjarvis/desktop.log` for `Listening on …` and `Wake check:` lines. |
+| Orb doesn't react to wake word | A HUD tab is listening (see the note above), or the wrong mic is picked. Check `~/.openjarvis/desktop.log` for `Listening on …` and `Wake check:` lines. |
 | "Network error" opening the HUD | Vite listens on `localhost` (IPv6 on some PCs). Use `http://localhost:5173`, not `127.0.0.1`. |
 | Empty replies from Nemotron | Leave `OMNIROUTE_REASONING` unset (default `none`). Reasoning mode spends the whole reply on hidden thinking. |
 | Provider keys "expired" after restart | Set a fixed `STORAGE_ENCRYPTION_KEY` in `~/.omniroute/.env` and re-enter the keys once. |
 | Slow first local reply | Normal: the model loads into memory once (10–20 s), then stays warm. |
-| `ultron gui` won't start after an update | Close any open `ultron chat` window (it locks `ultron.exe`) and run `uv sync` again. |
+| `flush dns` says admin required | Standard Windows accounts cannot run `ipconfig /flushdns`; run it in an elevated Terminal. |
 | "Pilot mode needs desktop control" | Pilot runs on Windows only, and needs `ULTRON_DISABLE_DESKTOP_CONTROL` unset. |
 
 Logs: `~/.openjarvis/desktop.log` (orb) and `~/.openjarvis/server.log` (server).
@@ -336,20 +339,18 @@ Logs: `~/.openjarvis/desktop.log` (orb) and `~/.openjarvis/server.log` (server).
 
 ## FAQ
 
-**Is Pilot like OpenAI's Skydive?** Same idea: you say what you want and an AI operates your computer. Pilot is free, open source and runs on Windows today; Skydive is part of paid ChatGPT plans and runs on macOS. See the [comparison](#pilot-vs-openai-skydive).
+**Is Pilot like OpenAI's Skydive?** Same idea: you say what you want and an AI operates your computer. Pilot is free, open source, and runs on Windows today; Skydive is part of paid ChatGPT plans and runs on macOS. See the [comparison](#pilot-vs-openai-skydive).
 
-**Will it pay for things on its own?** No. It asks for your "yes" before clicks that buy, send, delete or install, and it never types passwords, PINs or card numbers. Paying is yours.
+**Will it pay for things on its own?** No. It asks for your "yes" before clicks that buy, send, delete, or install, and it never types passwords, PINs, or card numbers. Paying is yours.
 
 **Is it safe to leave on?** With Voice ID on, it answers only voices it recognises as yours. It stops when you press Esc twice or touch the mouse, and switches Pilot off after 5 quiet minutes. It still clicks real buttons, so watch it the first few times.
 
-**Does Pilot work on macOS or Linux?** Not yet. It uses Windows UI Automation. A port is the most wanted contribution.
+**Does Pilot work on macOS or Linux?** Not yet. It uses Windows UI Automation.
 
 <a id="is-it-really-free"></a>
-**Is it really free?** Yes. NVIDIA and OpenRouter both offer free, rate-limited tiers, and Ollama is free and fully local. You never need a credit card to run Ultron. Pilot uses the same free key as the assistant, so there's no extra account.
+**Is it really free?** Yes. NVIDIA and OpenRouter both offer free, rate-limited tiers, and Ollama is free and fully local. You never need a credit card to run Soul AI.
 
-**Does it need a GPU?** No. Speech-to-text runs on the CPU. A 4 GB GPU makes the local fallback model faster.
-
-**Why "Ultron"?** A villain-red take on the personal assistant. The `openjarvis` import name is kept so upstream updates still merge cleanly.
+**Does it need a GPU?** No. Speech-to-text and local `qwen3.5:2b` run on the CPU. A 4 GB GPU makes local inference faster.
 
 ---
 
@@ -360,16 +361,17 @@ uv sync --extra dev
 uv run pytest tests/ -q
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Most wanted: **Pilot on macOS/Linux**, more instant commands, new wake-word variants, translations, new voices.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
-- [x] Pilot mode: Ultron drives your Windows PC
+- [x] Pilot mode: Soul drives your Windows PC
+- [x] Vision Mode with sandboxed MediaPipe gestures & local fallback
+- [x] Verified Windows backend maintenance tasks (Recycle Bin, temp cleanup, DNS, clipboard, startup apps)
+- [x] Desktop companions & `/about` page
 - [ ] One-click Windows installer
 - [ ] Pilot on macOS and Linux
-- [ ] macOS + Linux desktop orb
 - [ ] Custom wake words from the settings drawer
-- [ ] More free providers in the default OmniRoute combo
 
 ---
 
@@ -377,56 +379,25 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Most wanted: **Pilot on macOS/Linux**, m
 
 ### If you want AI that works for you and not a subscription, give it a ⭐
 
-[![Star History](https://api.star-history.com/svg?repos=codeWithNitish01/OpenUltron&type=Date)](https://star-history.com/#codeWithNitish01/OpenUltron&Date)
+[![Star History](https://api.star-history.com/svg?repos=PRUDHVI0143/ai_soul_v2&type=Date)](https://star-history.com/#PRUDHVI0143/ai_soul_v2&Date)
 
 </div>
 
 ---
 
-## Support Ultron
+## Credits & Attribution
 
-Ultron is free and always will be. If it saves you time, a ⭐ on GitHub helps others find it, and a cup of coffee (or chai, tea, café…) keeps its one human building it.
-
-<div align="center">
-
-| From India · UPI | Outside India · USDT (ERC-20) |
-| :---: | :---: |
-| <img src="assets/donate-upi.png" alt="UPI QR code" width="180"> | <img src="assets/donate-usdt-erc20.png" alt="QR code for the USDT (ERC-20) donation address" width="180"> |
-| Scan with any UPI app · a chai or coffee ☕ | `0x0FCC9898c5b9a3AC2961a05bAcd983405F3Bc584` |
-
-</div>
-
-> **Send only USDT or ETH on the Ethereum network (ERC-20) to the crypto address.** Tokens sent on another network (Tron/TRC-20, BNB Chain/BEP-20, and so on) can't be recovered.
-
-### Early access for supporters
-
-Pilot mode and everything else in this README are free for everyone. Future features may reach supporters first, then turn free for everyone about six weeks later, by itself. Nothing that works today will ever be locked.
-
-1. Support Ultron any way above (or with GitHub Sponsors, coming soon).
-2. Email **ultron.supporters@gmail.com** with the name you'd like on your key and how you supported (the UPI note or the transaction ID).
-3. Paste the key you get back into **Settings → Supporter**.
-
-A one-time chai of $9 / ₹499 or more gets a lifetime key. The key is checked offline: no account, no tracking.
-
-### Hall of fame
-
-The people who keep Ultron going. Supported it? Put your name (or handle) in the UPI note, or say hi in [Discussions](https://github.com/codeWithNitish01/OpenUltron/discussions), and you'll be listed here. Nothing is listed without your OK.
-
-- *Your name could be first.* ✨
-
----
-
-## Credits: OpenJarvis
-
-Open Ultron would not exist without **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, created and owned by the **[open-jarvis](https://github.com/open-jarvis)** organization and developed at Stanford's **[Hazy Research](https://hazyresearch.stanford.edu/)** and **[Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([Stanford SAIL](https://ai.stanford.edu/)), as part of the [Intelligence Per Watt](https://www.intelligence-per-watt.ai/) research initiative.
+**Soul AI (`ai_soul_v2`)** builds on **[OpenUltron](https://github.com/codeWithNitish01/OpenUltron)** (copyright 2026 Nitish), which is a derivative work of **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)** created by the **[open-jarvis](https://github.com/open-jarvis)** organization at Stanford's **[Hazy Research](https://hazyresearch.stanford.edu/)** and **[Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([Stanford SAIL](https://ai.stanford.edu/)), as part of the [Intelligence Per Watt](https://www.intelligence-per-watt.ai/) research initiative.
 
 **OpenJarvis authors:** Jon Saad-Falcon, Avanika Narayan, Robby Manihani, Tanvir Bhathal, Herumb Shandilya, Hakki Orhun Akengin, Gabriel Bo, Andrew Park, Matthew Hart, Caia Costello, Chuan Li, Christopher Ré and Azalia Mirhoseini.
 
-**What comes from OpenJarvis:** the framework itself: the engine layer (Ollama, vLLM, cloud engines), agents, tools and registries, memory and storage backends, skills, connectors, channels, presets, the eval suite, the learning loop, the Rust security crates, the CLI and the base web/desktop UI.
+**What comes from OpenJarvis:** the core framework (engine layer for Ollama/vLLM/cloud, agents, tools and registries, memory and storage backends, skills, connectors, channels, presets, eval suite, learning loop, Rust security crates, CLI, and base web/desktop UI).
 
-**What Open Ultron adds:** the voice assistant layer and Pilot: desktop orb and tray app, offline "Ultron" wake word, the holographic HUD, Pilot mode, the OmniRoute free-model engine with local fallback, the assistant brain and its tools (PC, browser, desktop control, reminders, calendar, Gmail, screen reading), the Ultron voice, Telegram voice notes, secret redaction for assistant tool output, and telemetry removal.
+**What upstream OpenUltron added:** the voice assistant layer and Pilot (desktop orb and tray app, offline wake word, holographic HUD, Pilot mode, OmniRoute free-model engine with local fallback, assistant brain and tools, voice synthesis, Telegram voice notes, secret redaction, and telemetry removal).
 
-Open Ultron is a derivative work used under the [Apache License 2.0](LICENSE); the original copyright notice is kept and attribution is in [NOTICE](NOTICE). Project site: [openjarvis.stanford.edu](https://openjarvis.stanford.edu/). If you use the framework in research, please cite the original paper:
+**What Soul AI (`ai_soul_v2`) adds:** Soul rebranding, upgraded Vision Mode (direct-answer fast path, prompt-injection isolation, honest error handling, unmirrored tracking alignment, Mirror toggle, Spacebar capture), verified Windows backend maintenance tasks (Recycle Bin API check/empty, honest temp cleanup, DNS flush, clipboard clear, startup apps, top RAM apps), desktop companions (`Piko`, `Miso`, `Mochi`, `Kiki`), the `soul` CLI, and the in-app `/about` page.
+
+This project is a derivative work used under the [Apache License 2.0](LICENSE); the original copyright notices are preserved in [NOTICE](NOTICE). If you use the framework in research, please cite the original OpenJarvis paper:
 
 ```bibtex
 @misc{saadfalcon2026openjarvispersonalaipersonal,
@@ -442,9 +413,11 @@ Open Ultron is a derivative work used under the [Apache License 2.0](LICENSE); t
 
 Voice ID uses the [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 speaker model trained on VoxCeleb ([model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM), CC BY 4.0), run locally with onnxruntime.
 
+Vision Mode hand/object tracking uses [Google MediaPipe](https://developers.google.com/mediapipe) (Apache 2.0) inside a sandboxed iframe.
+
 Pilot mode's one-command-per-line design was inspired by [Freefall](https://github.com/walidboulanouar/freefall) (MIT) by Walid Boulanouar.
 
-Ultron is an independent project and is not affiliated with or endorsed by the OpenJarvis authors, OpenAI, NVIDIA, OpenRouter or OmniRoute. Skydive is a product of OpenAI.
+Soul AI is an independent project and is not affiliated with or endorsed by the OpenJarvis authors, OpenAI, NVIDIA, OpenRouter, or OmniRoute. Skydive is a product of OpenAI.
 
 ## License
 
