@@ -49,8 +49,8 @@ TOOLS = [
         "function": {
             "name": "browser_open",
             "description": (
-                "Open a URL in Ultron's OWN separate browser window (not signed in to the user's accounts). Only when "
-                "the user says 'your browser'/'Ultron browser', or for DevTools (F12). For the user's own browser "
+                "Open a URL in Soul's OWN separate browser window (not signed in to the user's accounts). Only when "
+                "the user says 'your browser'/'Soul browser', or for DevTools (F12). For the user's own browser "
                 "(Edge, 'my browser', a page already open) use open_website, desktop_elements and desktop_click."
             ),
             "parameters": {
@@ -64,7 +64,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "browser_read",
-            "description": "Read the current page in Ultron's browser: title, URL, visible text and the clickable buttons/links.",
+            "description": "Read the current page in Soul's browser: title, URL, visible text and the clickable buttons/links.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -335,7 +335,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             return "That isn't a web address I can open."
         if not _named_by_user(host, said):
             return {
-                "confirm": f"I'd like to open {host} in the Ultron browser. Say yes to open it, or cancel.",
+                "confirm": f"I'd like to open {host} in the Soul browser. Say yes to open it, or cancel.",
                 "action": "browser_goto",
                 "args": {"url": url},
             }
@@ -371,7 +371,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             return "What should I click?"
         if _RISKY_CLICK.search(target):
             return {
-                "confirm": f"I'm about to click “{target}” in the Ultron browser. That may buy, send, submit or "
+                "confirm": f"I'm about to click “{target}” in the Soul browser. That may buy, send, submit or "
                 "change something. Say yes to click it, or cancel.",
                 "action": "browser_click",
                 "args": {"text": target},
@@ -384,7 +384,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             str(args.get("text", ""))[:2000],
         )
         if re.search(r"pass(word|code)|\bpin\b|otp|cvv|card number", field, re.I):
-            return "I don't type passwords, PINs, codes or card numbers. Please type that yourself in the Ultron browser."
+            return "I don't type passwords, PINs, codes or card numbers. Please type that yourself in the Soul browser."
 
         def type_(w: _Worker) -> str:
             page = w._page()
@@ -405,7 +405,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             if (loc.get_attribute("type") or "").lower() == "password" or re.search(
                 r"pass(word|code)|\bpin\b|otp|cvv", field, re.I
             ):
-                return "I don't type passwords, PINs or codes. Please type that one yourself in the Ultron browser."
+                return "I don't type passwords, PINs or codes. Please type that one yourself in the Soul browser."
             loc.fill(text)
             if args.get("press_enter"):
                 loc.press("Enter")
@@ -444,7 +444,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
             page = w._page()
             page.goto(args["url"], wait_until="domcontentloaded", timeout=30000)
             page.bring_to_front()
-            return f"Opened {page.title() or urlparse(args['url']).hostname} in the Ultron browser."
+            return f"Opened {page.title() or urlparse(args['url']).hostname} in the Soul browser."
 
         return _w().call(go)
 
@@ -468,7 +468,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
         # second would close DevTools again. Ignore repeats within 3 s.
         global _last_f12
         if time.monotonic() - _last_f12 < 3:
-            return "Developer tools are already open in the Ultron browser."
+            return "Developer tools are already open in the Soul browser."
         _last_f12 = time.monotonic()
         from ultron.server.ultron_brain import desktop_control_enabled
 
@@ -482,7 +482,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
             if hwnd and desktop_control.focus(hwnd):
                 desktop_control.press("f12")
                 _confirm_f12_prompt()
-                return "Pressed F12: developer tools toggled in the Ultron browser."
+                return "Pressed F12: developer tools toggled in the Soul browser."
         # Desktop control off (ULTRON_DISABLE_DESKTOP_CONTROL), or Windows refused
         # focus: relaunch with DevTools on through Playwright, open tabs restored.
         # No OS-level input on this path (issue #30).
@@ -507,7 +507,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
             first_page = w._page(devtools=True)
             if was_devtools_alive:
                 first_page.bring_to_front()
-                return "Developer tools are open in the Ultron browser."
+                return "Developer tools are open in the Soul browser."
 
             restored = [first_page]
             if open_urls:
@@ -525,7 +525,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
                 )
                 w._active = target
                 target.bring_to_front()
-            return "Developer tools are open in the Ultron browser."
+            return "Developer tools are open in the Soul browser."
 
         return _w().call(dev, timeout=90)
 

@@ -13,7 +13,7 @@ COMPARISON_HTML = """\
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ultron — Cost Comparison</title>
+<title>Soul — Cost Comparison</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -184,7 +184,7 @@ COMPARISON_HTML = """\
 <body>
 
 <div class="header">
-  <h1><span>Ultron</span> Cost Comparison</h1>
+  <h1><span>Soul</span> Cost Comparison</h1>
   <div class="nav">
     <a href="/dashboard">Dashboard</a>
     <a href="/comparison">Comparison</a>
@@ -199,7 +199,7 @@ COMPARISON_HTML = """\
     <div class="annual" id="hero-annual">$0</div>
     <div class="annual-label">estimated annual savings vs cloud APIs</div>
     <div class="sub">
-      Ultron runs models on your own hardware. Every inference call that would
+      Soul runs models on your own hardware. Every inference call that would
       cost money on a cloud API is completely free when running locally.
     </div>
   </div>
@@ -214,7 +214,7 @@ COMPARISON_HTML = """\
       <thead>
         <tr>
           <th></th>
-          <th>Ultron (Local)</th>
+          <th>Soul (Local)</th>
           <th>GPT-5.6 Sol</th>
           <th>Claude Fable 5</th>
           <th>Gemini 3.1 Pro</th>
@@ -257,7 +257,7 @@ COMPARISON_HTML = """\
     </div>
     <div class="calc-results">
       <div class="calc-card free">
-        <div class="cc-label">Ultron</div>
+        <div class="cc-label">Soul</div>
         <div class="cc-value">$0.00/mo</div>
       </div>
       <div class="calc-card cloud">
@@ -278,7 +278,7 @@ COMPARISON_HTML = """\
   <!-- CTA -->
   <div class="cta">
     <h3>Start Saving Today</h3>
-    <div class="cta-sub">Install Ultron and run AI locally
+    <div class="cta-sub">Install Soul and run AI locally
       with zero API costs.</div>
     <div class="code-block">
       <code>git clone https://github.com/codeWithNitish01/OpenUltron.git

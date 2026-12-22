@@ -18,6 +18,7 @@ import {
   ScrollText,
   Database,
   AudioLines,
+  Info,
 } from 'lucide-react';
 import { ConversationList } from './ConversationList';
 import { useAppStore } from '../../lib/store';
@@ -62,6 +63,7 @@ export function Sidebar() {
     { path: '/logs', icon: ScrollText, label: 'Logs' },
     { path: '/settings', icon: Settings, label: 'Settings' },
     { path: '/get-started', icon: Rocket, label: 'Get Started' },
+    { path: '/about', icon: Info, label: 'About' },
   ];
 
   return (

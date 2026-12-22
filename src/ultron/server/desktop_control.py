@@ -192,12 +192,18 @@ def focus(hwnd: int) -> bool:
     finally:
         for t in {fg_thread, target_thread} - {me}:
             _user32.AttachThreadInput(me, t, False)
-    time.sleep(0.15)
+    for _ in range(6):
+        if _user32.GetForegroundWindow() == hwnd:
+            return True
+        time.sleep(0.02)
     if _user32.GetForegroundWindow() != hwnd:  # last resort: the Alt-tap unlock
         _user32.keybd_event(0x12, 0, 0, 0)
         _user32.keybd_event(0x12, 0, 2, 0)
         _user32.SetForegroundWindow(hwnd)
-        time.sleep(0.15)
+        for _ in range(5):
+            if _user32.GetForegroundWindow() == hwnd:
+                return True
+            time.sleep(0.02)
     return _user32.GetForegroundWindow() == hwnd
 
 
@@ -256,9 +262,9 @@ def _glide(x: int, y: int) -> None:
     pt = (ctypes.c_long * 2)()
     _user32.GetCursorPos(pt)
     p0 = (pt[0], pt[1])
-    ms = 250 + min(200, math.dist(p0, (x, y)) / 5)
+    ms = 120 + min(100, math.dist(p0, (x, y)) / 8)
     CURSOR["state"] = "flying"
-    steps = 30
+    steps = 15
     for i in range(1, steps + 1):
         px, py = flight(p0, (x, y), i / steps)
         CURSOR.update(x=px, y=py)
@@ -273,11 +279,11 @@ def click_at(x: int, y: int, *, double: bool = False, right: bool = False) -> No
         _glide(int(x), int(y))
         CURSOR.update(x=x, y=y, state="click", click_t=time.time())
     _user32.SetCursorPos(int(x), int(y))
-    time.sleep(0.05)
+    time.sleep(0.015)
     for _ in range(2 if double else 1):
         _user32.mouse_event(down, 0, 0, 0, 0)
         _user32.mouse_event(up, 0, 0, 0, 0)
-        time.sleep(0.05)
+        time.sleep(0.02)
 
 
 def type_text(text: str) -> None:
@@ -331,7 +337,7 @@ def _ours(hwnd: int) -> bool:
     _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     buf = ctypes.create_unicode_buffer(64)
     _user32.GetWindowTextW(hwnd, buf, 64)
-    return buf.value == "Ultron" or pid.value == _kernel32.GetCurrentProcessId()
+    return buf.value in ("Soul", "Ultron") or pid.value == _kernel32.GetCurrentProcessId()
 
 
 def _front() -> int:
@@ -390,13 +396,21 @@ def switch_to_tab(site: str) -> bool:
 _APPS = {
     "edge": "msedge",
     "microsoft edge": "msedge",
+    "brave": "brave",
+    "brave browser": "brave",
     "chrome": "chrome",
+    "google chrome": "chrome",
     "file explorer": "explorer",
     "explorer": "explorer",
     "settings": "systemsettings",
     "vs code": "code",
     "vscode": "code",
     "calculator": "calculatorapp",
+    "camera": "windowscamera",
+    "clock": "time",
+    "photos": "photos",
+    "whatsapp": "whatsapp",
+    "snipping tool": "snippingtool",
     "notepad": "notepad",
     "terminal": "windowsterminal",
 }
@@ -441,6 +455,25 @@ def _windows(exes: set[str]) -> list[int]:
     return out
 
 
+def front_browser(default: str = "Edge") -> str:
+    """Friendly app name ('Brave', 'Chrome', 'Edge') of the visible/foreground browser."""
+    if sys.platform != "win32":
+        return default
+    labels = {"brave": "Brave", "chrome": "Chrome", "msedge": "Edge"}
+    try:
+        fg = _user32.GetForegroundWindow()
+        wins = _windows(set(labels))
+        if not wins:
+            return default
+        hwnd = fg if fg in wins else wins[0]
+        pid = w.DWORD()
+        _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        exe = psutil.Process(pid.value).name().lower().removesuffix(".exe")
+        return labels.get(exe, default)
+    except Exception:
+        return default
+
+
 def _find_hwnd(want: str, alias: str, min_rank: int = 1) -> int | None:
     cached = _HWNDS.get(want) if min_rank == 1 else None
     if cached and _user32.IsWindow(cached) and _user32.IsWindowVisible(cached):
@@ -466,7 +499,7 @@ def _find_hwnd(want: str, alias: str, min_rank: int = 1) -> int | None:
             except psutil.Error:
                 exes[pid.value] = ""
         exe = exes[pid.value]
-        if buf.value == "Ultron" or _automated(pid.value):
+        if buf.value in ("Soul", "Ultron") or _automated(pid.value):
             return True  # Ultron's own HUD window or its own browser, never "the user's Edge"
         # UWP apps (Calculator, Settings) live in an ApplicationFrameHost window
         # titled with the app's name, so the title match covers them.
@@ -534,6 +567,7 @@ class _El(NamedTuple):
 # ponytail: positions can go stale if the window moves within those 15 s; a name
 # that isn't found, or a numbered item that moved, triggers a fresh read.
 _CACHE: dict[int, tuple[float, list[_El]]] = {}
+_TEXT_CACHE: dict[int, tuple[float, list[str]]] = {}
 _TTL_S = 15
 # Name, ControlType, BoundingRectangle, IsOffscreen, IsPassword, LocalizedControlType
 _PROPS = (30005, 30003, 30001, 30022, 30019, 30004)
@@ -564,6 +598,7 @@ def _snapshot(win: Any, fresh: bool = False, unnamed: bool = False) -> list[_El]
     browser = win.ClassName == "Chrome_WidgetWin_1"
     els: list[_El] = []
     web: list[_El] = []  # a browser's web page: its links come before tabs and toolbars
+    texts: list[str] = []
     try:  # a window closing mid-read raises a COM error: keep what was read
         stack = [(win.Element.BuildUpdatedCache(req), False)]
         while stack and len(els) + len(web) < 400:
@@ -578,6 +613,21 @@ def _snapshot(win: Any, fresh: bool = False, unnamed: bool = False) -> list[_El]
             )
             in_page = in_page or (kind == "DocumentControl" and on_screen)
             name, local = e.CachedName or "", e.CachedLocalizedControlType or ""
+            if (
+                not browser
+                and not unnamed
+                and kind == "TextControl"
+                and on_screen
+                and len(texts) < 15
+            ):
+                t_name = name.strip()
+                if (
+                    t_name
+                    and len(t_name) <= 120
+                    and any(ch.isalnum() for ch in t_name)
+                    and t_name not in texts
+                ):
+                    texts.append(t_name)
             if (
                 not name
                 and kind == "GroupControl"
@@ -621,6 +671,8 @@ def _snapshot(win: Any, fresh: bool = False, unnamed: bool = False) -> list[_El]
     els = web + els
     if not unnamed:
         _CACHE[hwnd] = (now, els)
+        if not browser:
+            _TEXT_CACHE[hwnd] = (now, texts)
     return els
 
 
@@ -633,6 +685,9 @@ def _texts(win: Any, limit: int = 15) -> list[str]:
         win.ClassName == "Chrome_WidgetWin_1"
     ):  # a browser page: the browser tools read it
         return []
+    hit = _TEXT_CACHE.get(getattr(win, "NativeWindowHandle", 0))
+    if hit is not None and time.monotonic() - hit[0] < _TTL_S:
+        return hit[1][:limit]
     out: list[str] = []
     # ponytail: an uncached walk, capped at 400 controls; cache it if big windows lag
     for n, (c, _depth) in enumerate(auto.WalkControl(win, maxDepth=15)):
@@ -957,8 +1012,8 @@ def execute(action: str, args: dict[str, Any]) -> str:
             # that did nothing. Look a few times: GitHub swaps pages after ~1-2 s.
             # ponytail: a page slower than 2.5 s reads as unchanged.
             changed = False
-            for _ in range(0 if GLIDE else 5):
-                time.sleep(0.5)
+            for delay in () if GLIDE else (0.12, 0.18, 0.24, 0.30, 0.36):
+                time.sleep(delay)
                 changed = [e.name for e in _snapshot(win, fresh=True)] != before
                 if changed:
                     break

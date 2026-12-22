@@ -145,8 +145,10 @@ def test_feature_requests_for_ultron_reach_self_dev():
         assert not out or out[0] != "self_dev", said
 
 
-def test_apply_needs_a_finished_job_and_the_users_word(monkeypatch):
+def test_apply_needs_a_finished_job_and_the_users_word(monkeypatch, tmp_path):
     calls = []
+    monkeypatch.setattr(self_dev, "HOME", tmp_path)
+    monkeypatch.setattr(self_dev, "_SAVED", tmp_path / "job.json")
     monkeypatch.setattr(self_dev, "_git", lambda *a, **k: calls.append(a) or "")
     self_dev._job.clear()
     assert "no finished change" in self_dev.apply("apply it")
@@ -177,7 +179,9 @@ def test_server_drops_ultrons_own_voice_from_either_app():
     assistant_tools._SAID.clear()
 
 
-def test_notes_join_the_waiting_change():
+def test_notes_join_the_waiting_change(monkeypatch, tmp_path):
+    monkeypatch.setattr(self_dev, "HOME", tmp_path)
+    monkeypatch.setattr(self_dev, "_SAVED", tmp_path / "job.json")
     self_dev._job.clear()
     assert "no change waiting" in self_dev.note("keep it minimal")
     self_dev._job.update(state="awaiting_go", request="add a restart button")
@@ -188,6 +192,16 @@ def test_notes_join_the_waiting_change():
     )
     assert out and out[1]["action"] == "start"
     self_dev._job.clear()
+
+
+def test_corrupt_saved_job_without_dir_does_not_crash_load(tmp_path, monkeypatch):
+    monkeypatch.setattr(self_dev, "HOME", tmp_path)
+    saved = tmp_path / "job.json"
+    saved.write_text('{"state": "applied", "request": "r"}', encoding="utf-8")
+    monkeypatch.setattr(self_dev, "_SAVED", saved)
+    self_dev._job.clear()
+    self_dev._load()
+    assert not self_dev._job
 
 
 def test_a_waiting_job_survives_a_restart(tmp_path, monkeypatch):

@@ -1,8 +1,8 @@
-"""Ultron's voice: a deep Edge neural voice plus a metallic, layered effect.
+"""Soul's voice: a cute female Edge neural voice (clean by default; optional FX).
 
 Used by the desktop app, the HUD (/v1/ultron/speak) and Telegram voice notes.
 ponytail: plain numpy/scipy filters (comb + doubling + ring mod), no DSP library.
-Tune with ULTRON_VOICE / ULTRON_PITCH / ULTRON_FX (0 = clean, 1 = default, 2 = heavy).
+Tune with ULTRON_VOICE / ULTRON_PITCH / ULTRON_FX (0 = clean, 1 = metallic, 2 = heavy).
 """
 
 from __future__ import annotations
@@ -15,11 +15,11 @@ import threading
 
 import numpy as np
 
-VOICE = os.environ.get("ULTRON_VOICE", "en-US-ChristopherNeural")
-PITCH = os.environ.get("ULTRON_PITCH", "-12Hz")
-RATE = os.environ.get("ULTRON_RATE", "-6%")
+VOICE = os.environ.get("ULTRON_VOICE", "en-US-AnaNeural")
+PITCH = os.environ.get("ULTRON_PITCH", "+2Hz")
+RATE = os.environ.get("ULTRON_RATE", "+3%")
 # Hindi (Devanagari) read by an English voice comes out mangled: it gets a Hindi voice.
-HINDI_VOICE = os.environ.get("ULTRON_HINDI_VOICE", "hi-IN-MadhurNeural")
+HINDI_VOICE = os.environ.get("ULTRON_HINDI_VOICE", "hi-IN-SwaraNeural")
 # Hindi in Latin letters ("haan sir, koi aur baat") too: the model often writes it that
 # way, and the Hindi voice reads it far better (Whisper check: 0.97 vs 0.78 match).
 # ponytail: a word list, not a language model; grow it from what Ultron actually says.
@@ -44,7 +44,7 @@ def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
     """Metallic resonance + a second, slightly late voice + a faint digital buzz."""
     from scipy.signal import butter, lfilter
 
-    k = float(os.environ.get("ULTRON_FX", "1")) if amount is None else amount
+    k = float(os.environ.get("ULTRON_FX", "0")) if amount is None else amount
     x = audio.mean(axis=1) if audio.ndim > 1 else audio
     x = x.astype(np.float32)
     if k <= 0:
@@ -80,16 +80,31 @@ def warm() -> None:
     threading.Thread(target=load, name="ultron-voice-warm", daemon=True).start()
 
 
+def plain_text(text: str, *, allow_fenced_code: bool = False) -> str:
+    """Strip Markdown formatting for clean spoken audio and plain chat replies."""
+    if not text:
+        return ""
+    if allow_fenced_code and "```" in text:
+        return text.strip()
+    out = re.sub(r"^\s{0,3}#{1,6}\s+", "", text, flags=re.M)
+    out = re.sub(r"^\s*[-*•]\s+", "", out, flags=re.M)
+    out = re.sub(r"\*\*(.+?)\*\*", r"\1", out)
+    out = re.sub(r"`([^`]+)`", r"\1", out)
+    out = re.sub(r"[*_`~]+", "", out)
+    return re.sub(r"\n{3,}", "\n\n", out).strip()
+
+
 def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
     """Text -> (mono float32 audio with the Ultron effect, sample rate). Needs internet (Edge TTS)."""
     import edge_tts
     import soundfile as sf
 
+    clean = plain_text(text) or text
     async def grab() -> bytes:
         buf = b""
         async for chunk in edge_tts.Communicate(
-            text,
-            HINDI_VOICE if is_hindi(text) else voice or VOICE,
+            clean,
+            HINDI_VOICE if is_hindi(clean) else voice or VOICE,
             rate=RATE,
             pitch=PITCH,
         ).stream():
@@ -116,10 +131,11 @@ if __name__ == "__main__":
 
     sr = 24000
     tone = np.sin(2 * np.pi * 220 * np.arange(sr) / sr).astype(np.float32) * 0.5
-    y = fx(tone, sr)
+    y = fx(tone, sr, 1)
     assert (
         y.shape == tone.shape and np.max(np.abs(y)) <= 0.91 and not np.allclose(y, tone)
     )
+    assert np.allclose(fx(tone, sr), tone)
     assert np.allclose(fx(tone, sr, 0), tone)
     assert is_hindi("Haan, sir, Vishal sir ne kiya hai. Koi aur baat?")
     assert is_hindi(

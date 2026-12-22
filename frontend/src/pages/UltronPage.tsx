@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, Crosshair, Eye, History, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Crosshair, Eye, History, Mic, MicOff, RotateCcw, Send, Settings2, Square, X } from 'lucide-react';
+import { cleanTranscriptLine, formatActionResult, formatToolLabel, parseWakeUtterance } from '../lib/hudDisplay';
 import { authHeaders, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, onPhone, saveLink, speakNative, stopNative, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isBargeIn, isPastEcho, tooShortToJudge } from '../lib/echo';
-import { monthStats } from '../lib/supportStats';
 import { useSupporter } from '../lib/early';
 import { checkKey, saveKey } from '../lib/license';
 import { NeuralOrb } from '../lib/neuralOrb';
@@ -22,17 +22,12 @@ import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, 
  * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback.
  */
 
-const REPO = 'github.com/codeWithNitish01/OpenUltron';
-// Tips: UPI in India, USDT (ERC-20) everywhere else. The UPI QR only, not its ID (a phone number).
-const USDT = '0x0FCC9898c5b9a3AC2961a05bAcd983405F3Bc584';
-const CUPS = ['coffee', 'chai', 'tea', 'café', 'Kaffee', 'té', 'चाय']; // one cup, every language
-
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Look = 'orb' | 'humanoid';
 type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string };
 
 const ACCENTS = {
-  ultron: { label: 'Ultron red', c: '#ff2a1f' },
+  ultron: { label: 'Soul red', c: '#ff2a1f' },
   neon: { label: 'Neon blue', c: '#2f9bff' },
   arc: { label: 'Arc cyan', c: '#3ee6ff' },
   crimson: { label: 'Crimson', c: '#ff4d5e' },
@@ -78,11 +73,11 @@ const DEFAULTS: Settings = {
   lang: 'en-IN',
   engine: 'ultron',
   browserVoice: '',
-  kokoroVoice: 'bm_george',
+  kokoroVoice: 'af_heart',
   rate: 1.05,
   model: 'ultron-free',
   replyStyle: 'short',
-  callMe: 'sir',
+  callMe: '',
   creator: '',
   wakeWord: false,
   sensitivity: 3,
@@ -96,12 +91,13 @@ const ONSET_MS = 120;
 const MAX_UTTERANCE_MS = 20000;
 const IDLE_RECORDER_RESET_MS = 12000;
 const HISTORY_LIMIT = 12;
+const QUICK_PROMPTS = ['What can you do?', 'System health', 'Open Chrome', 'Check battery'] as const;
 const FRESH_KEY = 'ultron.freshFrom'; // history before this (unix s) isn't sent to the model
-const NEW_CHAT = /^\W*(ultron\W+)?(start (a )?)?(new|fresh) (conversation|chat)\W*$|^\W*(ultron\W+)?forget (this|our) (conversation|chat)\W*$/i;
+const NEW_CHAT = /^\W*((soul|ultron)\W+)?(start (a )?)?(new|fresh) (conversation|chat)\W*$|^\W*((soul|ultron)\W+)?forget (this|our) (conversation|chat)\W*$/i;
 const FOLLOW_UP_MS = 30000; // wake word needed again after 30 s of quiet
-// Saying just one of these while Ultron talks stops it, with no reply.
+// Saying just one of these while Soul talks stops it, with no reply.
 const LEARN_VOICE = /\b(learn|train on|record|set up|remember) my voice\b/i;
-const STOP_WORDS = /^\s*(ok(ay)?\s+)?((ultron|ultron)\s+)?(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\b[\s.!,]*(ultron|ultron|please)?[\s.!]*$/i;
+const STOP_WORDS = /^\s*(ok(ay)?\s+)?((soul|ultron)\s+)?(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\b[\s.!,]*(soul|ultron|please)?[\s.!]*$/i;
 const THRESHOLDS = [0.035, 0.026, 0.018, 0.012, 0.008];
 
 type Ring = { buf: Float32Array; pos: number; rate: number; stop: () => void };
@@ -135,6 +131,7 @@ function loadSettings(): Settings {
     const saved = JSON.parse(localStorage.getItem('ultron.settings') || '{}');
     // Ultron -> Ultron: move old saved settings onto Ultron's voice and colour once.
     if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
+    if (saved.voiceCute !== 1) Object.assign(saved, { voiceCute: 1, engine: 'ultron', kokoroVoice: 'af_heart', browserVoice: '' });
     // An older build saved the humanoid as an orb style; it is a separate look now.
     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
     return { ...DEFAULTS, ...saved };
@@ -146,8 +143,8 @@ function loadSettings(): Settings {
 function systemPrompt(s: Settings): string {
   const length =
     s.replyStyle === 'short'
-      ? 'Reply in one to three short spoken sentences.'
-      : 'Reply thoroughly but conversationally, in short spoken sentences.';
+      ? 'Keep quick replies to one to three warm, natural sentences, or a few simple sentences when explaining a topic clearly.'
+      : 'Reply warmly and conversationally in easy-to-follow spoken sentences.';
   const language =
     s.lang === 'hi-IN'
       ? 'Reply in simple spoken Hindi written in Devanagari script (keep English tech words in Latin letters).'
@@ -155,15 +152,16 @@ function systemPrompt(s: Settings): string {
         'Reply in English. If the user speaks Hindi or Hinglish, reply in simple Hindi written in Devanagari script ' +
         '(keep English tech words in Latin letters). Never write Hindi words in Latin letters: the voice cannot say them.';
   return (
-    'Your name is Ultron: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ' +
+    'Your name is Soul: a warm, friendly, helpful personal companion who talks naturally like a kind friend. You are speaking out loud. ' +
     'Never call yourself Nemotron, Qwen, Gemma or any model name, and never mention NVIDIA, Google or who trained you. ' +
-    'If asked who you are or who made you, say exactly: I am Ultron, an Artificial Intelligence created by your creator. ' +
+    'If asked who you are or who made you, say warmly: I am Soul, your friendly AI assistant created by your creator. ' +
     // Without this it gave that line to every question about OmniRoute, models or speed.
     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
-    'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
-    'Speech-to-text can mishear; if a request looks garbled, briefly ask the user to repeat it. ' +
+    'and if asked for something you have no tool for (like testing model speeds), explain cleanly in one simple sentence. ' +
+    'Whenever the user asks a question or asks you to explain something, explain it in plain, everyday words with a simple example so it is easy to understand without heavy jargon. ' +
+    'Speech-to-text can mishear; if a request looks garbled, kindly ask the user to repeat it. ' +
     `${language} ${length} Never use markdown, lists, code blocks or emoji. ` +
-    (s.callMe ? `Address the user as "${s.callMe}" occasionally. ` : '') +
+    (s.callMe ? `Address the user warmly as "${s.callMe}" occasionally. ` : '') +
     `The current time is ${new Date().toLocaleString()}.`
   );
 }
@@ -174,13 +172,13 @@ function cleanForSpeech(text: string, creator = ''): string {
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
     // ponytail: Nemotron ignores persona prompts (verified against NVIDIA's API
     // directly), so rename it in the output. Swap models if this ever leaks.
-    .replace(/\b(a |an )?(large )?language model (called |named )?Nemotron\b/gi, 'Ultron')
-    .replace(/\bNemotron\b/gi, 'Ultron')
+    .replace(/\b(a |an )?(large )?language model (called |named )?Nemotron\b/gi, 'Soul')
+    .replace(/\bNemotron\b/gi, 'Soul')
     .replace(/\b(a |an )?(large )?language model\b/gi, 'an Artificial Intelligence')
     .replace(/\b(trained|created|made|developed|built) by (the )?(researchers |team )?(from |at )?NVIDIA( researchers| team)?/gi, by)
     // Creator name is applied here, on this PC only; the cloud model never sees it.
     .replace(/\b(created |made |built )?by (your|my|the user's) creator\b/gi, by)
-    .replace(/\bbuilt on Ultron\b/gi, by)
+    .replace(/\bbuilt on (Soul|Ultron)\b/gi, by)
     .replace(/[*_#`>~]/g, '')
     .replace(/\[(.*?)\]\(.*?\)/g, '$1')
     .replace(/\s+/g, ' ')
@@ -237,12 +235,11 @@ async function ultronSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
 function pickBrowserVoice(name: string): SpeechSynthesisVoice | undefined {
   const voices = speechSynthesis.getVoices();
   if (name) return voices.find((v) => v.name === name);
-  // Edge ships natural neural voices; prefer a British male, then any en-GB.
+  // Edge ships natural neural voices; prefer cute/expressive female English voices.
   return (
-    voices.find((v) => /Ryan.*Natural|Thomas.*Natural/i.test(v.name)) ||
-    voices.find((v) => /en-GB/i.test(v.lang) && /Natural/i.test(v.name)) ||
-    voices.find((v) => /George|Ryan/i.test(v.name)) ||
-    voices.find((v) => /en-GB/i.test(v.lang)) ||
+    voices.find((v) => /Ana.*Natural|Emma.*Natural|Ava.*Natural|Jenny.*Natural|Aria.*Natural|Neerja.*Natural|Luna.*Natural|Sonia.*Natural|Maisie.*Natural/i.test(v.name)) ||
+    voices.find((v) => /Natural/i.test(v.name) && /^en/i.test(v.lang) && !/Ryan|Thomas|Guy|Christopher|Eric|Andrew|Brian|George|Lewis/i.test(v.name)) ||
+    voices.find((v) => /Zira|Hazel|Female|Heart|Bella|Emma|Ava/i.test(v.name)) ||
     voices.find((v) => /^en/i.test(v.lang))
   );
 }
@@ -259,21 +256,6 @@ export function UltronPage() {
     onPhone() || localStorage.getItem('ultron.toured') ? null : 0,
   );
   const tourRef = useRef(tour);
-  // A thank-you note each time Ultron starts (a new window); one click closes it.
-  const [support, setSupport] = useState(() => !onPhone() && !sessionStorage.getItem('ultron.support'));
-  const closeSupport = () => (sessionStorage.setItem('ultron.support', '1'), setSupport(false));
-  const [month, setMonth] = useState({ done: 0, days: 0 });
-  const [cup, setCup] = useState(0);
-  useEffect(() => {
-    if (!support) return;
-    // ponytail: the newest 500 actions (the route's cap); a heavy user's days count only those
-    fetch(hub() + '/v1/ultron/actions?limit=500', { headers: authHeaders() })
-      .then((r) => (r.ok ? r.json() : { actions: [] }))
-      .then((d) => setMonth(monthStats(d.actions)))
-      .catch(() => undefined);
-    const id = window.setInterval(() => setCup((c) => c + 1), 1600);
-    return () => clearInterval(id);
-  }, [support]);
   const voiceSetupSeen = useRef(-1); // -1: not polled yet
   // Vision mode: the webcam fills the screen and each question carries one frame.
   const [vision, setVision] = useState(false);
@@ -293,12 +275,11 @@ export function UltronPage() {
   const [visionFloat, setVisionFloat] = useState<'none' | 'pip' | 'page' | 'app'>('none');
   const visionMini = useRef<(() => void) | null>(null);
   useEffect(() => {
-    // the desktop app floats its window small and on top while vision is minimized
-    if (IN_APP)
-      void fetch(`${hub()}/v1/ultron/vision?on=${vision}&mini=${vision && visionFloat === 'app'}`, {
-        method: 'POST',
-        headers: authHeaders(),
-      }).catch(() => undefined);
+    // Sync vision state; when running in the desktop app, also shrink to a small top window when minimized.
+    void fetch(`${hub()}/v1/ultron/vision?on=${vision}&mini=${IN_APP && vision && visionFloat === 'app'}`, {
+      method: 'POST',
+      headers: authHeaders(),
+    }).catch(() => undefined);
   }, [vision, visionFloat]);
   const visionSeen = useRef(-1);
   const pollRef = useRef<(() => void) | null>(null);
@@ -351,6 +332,8 @@ export function UltronPage() {
     return () => clearInterval(id);
   }, [relink]);
   const [draft, setDraft] = useState('');
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   // Owner lock: when on, only this window can change or restart Ultron.
   const [locked, setLocked] = useState(() => !!localStorage.getItem('ultron.owner'));
   const toggleOwner = useCallback((on: boolean) => {
@@ -460,6 +443,13 @@ export function UltronPage() {
   const bargeRef = useRef<() => void>(() => {}); // stop speaking + listen (set below)
   const [awakeUntil, setAwakeUntil] = useState(0);
   const [heardLive, setHeardLive] = useState('');
+  const [listenHint, setListenHint] = useState('');
+  const hintTimerRef = useRef<number | undefined>(undefined);
+  const flashListenHint = useCallback((msg: string) => {
+    setListenHint(msg);
+    window.clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = window.setTimeout(() => setListenHint(''), 2600);
+  }, []);
 
   const update = (patch: Partial<Settings>) =>
     setSettings((s) => {
@@ -693,6 +683,7 @@ export function UltronPage() {
     };
     r.onend = () => {
       if (recogRef.current === r) recogRef.current = null;
+      if (!timer && (final || interim) && streamRef.current) commit();
       if (!streamRef.current) {
         window.clearTimeout(timer);
         setHeardLive('');
@@ -838,7 +829,7 @@ export function UltronPage() {
       // Nemotron otherwise falls back to "I'm a model trained by NVIDIA".
       const persona = [
         { role: 'user', content: 'Who are you, and are you Nemotron or made by NVIDIA?' },
-        { role: 'assistant', content: `I am Ultron, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
+        { role: 'assistant', content: s.callMe ? `Hi ${s.callMe}! I'm Soul, your friendly AI assistant created by your creator.` : "Hi! I'm Soul, your friendly AI assistant created by your creator." },
       ];
       const messages = [{ role: 'system', content: systemPrompt(s) }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
 
@@ -1065,24 +1056,29 @@ export function UltronPage() {
       // "stop" / "wait" just silences Ultron (already done above); no reply.
       if (STOP_WORDS.test(said)) return resume();
       const ignore = (why: string) => {
-        if (said) setLog((l) => [...l, { role: 'system', text: `Ignored “${said}” (${why}).` }]);
+        if (said) {
+          setLog((l) => [...l, { role: 'system', text: `Ignored “${said}” (${why}).` }]);
+          flashListenHint(`Heard “${said.slice(0, 48)}” · ${why}`);
+        }
         resume();
       };
       // Whisper hallucinates short filler on near-silence; ignore it.
-      if (said.length < 2 || /^(thank you\.?|you\.?|bye\.?|\.+)$/i.test(said)) return ignore('sounded like noise');
-      if (settingsRef.current.wakeWord) {
-        // ponytail: fuzzy list of how speech-to-text tends to mishear "Ultron".
-        const WAKE = /\b(ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\b/i;
-        // Only the first question needs the wake word; follow-ups within
-        // FOLLOW_UP_MS of Ultron finishing a reply are heard directly.
-        const awake = Date.now() < awakeRef.current;
-        if (!awake && !WAKE.test(said)) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
-        if (!awake) orbBeat('wakeAt');
-        said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || 'Yes?';
+      if (said.length < 2 || /^(thank you( so much| very much)?\.?|thanks( for watching)?\.?|you\.?|bye\.?|\.+)$/i.test(said)) {
+        return ignore('sounded like noise');
       }
+      if (settingsRef.current.wakeWord) {
+        // Only the first question needs the wake word; follow-ups within
+        // FOLLOW_UP_MS of Soul finishing a reply are heard directly.
+        const awake = Date.now() < awakeRef.current;
+        const parsed = parseWakeUtterance(said);
+        if (!awake && !parsed.matched) return ignore('say “Soul” first (or turn wake word off in Settings)');
+        if (!awake) orbBeat('wakeAt');
+        said = parsed.stripped || 'Yes?';
+      }
+      setListenHint('');
       await respond(said);
     },
-    [interrupt, orbBeat, respond, resume],
+    [flashListenHint, interrupt, orbBeat, respond, resume],
   );
   heardRef.current = (said) => void handleHeard(said);
   bargeRef.current = () => {
@@ -1183,20 +1179,47 @@ export function UltronPage() {
     else void startMic();
   }, [interrupt, resume, startMic, stopMic]);
 
+  const clearChat = useCallback(() => {
+    interrupt();
+    historyRef.current = [];
+    replyRef.current = '';
+    localStorage.setItem(FRESH_KEY, String(Date.now() / 1000));
+    setLog([{ role: 'ultron', text: 'Fresh start.' }]);
+    abortRef.current = null;
+    resume();
+  }, [interrupt, resume]);
+
+  const submitCommand = useCallback(
+    (raw: string) => {
+      const t = raw.trim();
+      if (!t) return;
+      setDraft('');
+      interrupt();
+      void stopRecorder();
+      void respond(t);
+    },
+    [interrupt, respond, stopRecorder],
+  );
+
   const sendTyped = (e: React.FormEvent) => {
     e.preventDefault();
-    const t = draft.trim();
-    if (!t) return;
-    setDraft('');
-    interrupt();
-    void stopRecorder();
-    void respond(t);
+    submitCommand(draft);
   };
+
+  const copyMessage = useCallback((idx: number, text: string) => {
+    if (!text) return;
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    setCopiedIdx(idx);
+    window.setTimeout(() => setCopiedIdx((c) => (c === idx ? null : c)), 1400);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest('input, textarea, select');
-      if (e.code === 'Space' && !typing) {
+      if ((e.key === '/' || (e.ctrlKey && e.key.toLowerCase() === 'k')) && !typing) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.code === 'Space' && !typing) {
         e.preventDefault();
         onCore();
       } else if (e.key === 'Escape') {
@@ -1362,7 +1385,7 @@ export function UltronPage() {
     idle: 'Standby',
     listening:
       settings.wakeWord && now.getTime() >= awakeUntil
-        ? 'Listening for “Ultron”'
+        ? 'Listening for “Soul”'
         : settings.wakeWord
           ? `Listening · follow-up ${Math.max(0, Math.ceil((awakeUntil - now.getTime()) / 1000))}s`
           : 'Listening',
@@ -1401,80 +1424,161 @@ export function UltronPage() {
       )}
       {look === 'humanoid' && (
         <div className="jv-humanoid" aria-hidden>
-          <iframe ref={humanoidRef} src={`${humanoidOrigin}/sentinel/index.html`} title="Ultron humanoid" tabIndex={-1}
-            // its own opaque origin: code it loads from the CDN can never call Ultron's API
+          <iframe ref={humanoidRef} src={`${humanoidOrigin}/sentinel/index.html`} title="Soul humanoid" tabIndex={-1}
+            // its own opaque origin: code it loads from the CDN can never call Soul's API
             sandbox="allow-scripts" />
         </div>
       )}
       <style>{CSS}</style>
       <div className="jv-grid" aria-hidden />
-      {/* Credit on every launch and in every screen recording */}
       <div className="jv-splash" aria-hidden>
-        <div className="jv-brand">U·L·T·R·O·N</div>
-        <div className="jv-sub">Open Ultron · by Nitish</div>
-        <div className="jv-sub jv-url">{REPO}</div>
+        <div className="jv-brand">S·O·U·L</div>
+        <div className="jv-sub">Neural interface</div>
       </div>
 
       <header className="jv-top">
-        <div>
-          <div className="jv-brand">U·L·T·R·O·N</div>
+        <div className="jv-brand-wrap">
+          <div className="jv-brand-row">
+            <div className="jv-brand">S·O·U·L</div>
+            <span className={`jv-conn-pill jv-phase-${phase}`} role="status">
+              <span className="jv-dot" />
+              {statusText}
+            </span>
+          </div>
           <div className="jv-sub">
             {link === 'pc' ? 'Neural interface · online' : link === 'synced' ? 'Phone · linked to PC' : 'Phone · standalone'}
           </div>
-          <a className="jv-credit" href={`https://${REPO}`} target="_blank" rel="noopener noreferrer">
-            Open Ultron · {REPO}
-          </a>
         </div>
         <div className="jv-top-right">
           <div className="jv-clock" aria-label="Current time">
             <span>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             <small>{now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</small>
           </div>
+          <div className="jv-seg" role="group" aria-label="Display look">
+            <button
+              type="button"
+              className={look === 'orb' ? 'on' : ''}
+              onClick={() => setLook('orb')}
+              aria-pressed={look === 'orb'}
+              title="Neural orb display"
+            >
+              Orb
+            </button>
+            <button
+              type="button"
+              className={look === 'humanoid' ? 'on' : ''}
+              onClick={() => setLook('humanoid')}
+              aria-pressed={look === 'humanoid'}
+              title="3D humanoid hologram display"
+            >
+              3D
+            </button>
+          </div>
           <button
-            className={`jv-icon ${vision ? 'jv-icon-on' : ''}`}
-            onClick={() => setVision((v) => !v)}
-            aria-label={vision ? 'Exit vision mode' : 'Vision mode'}
-            aria-pressed={vision}
-            title="Vision mode: show Ultron anything through your webcam"
+            className="jv-icon"
+            onClick={openActions}
+            aria-label="Activity log"
+            title="Everything Soul did"
           >
-            <Eye size={18} />
-          </button>
-          <button className="jv-icon" onClick={openActions} aria-label="Activity log" title="Everything Ultron did">
-            <History size={18} />
-          </button>
-          <button className="jv-icon" onClick={() => setShowSettings(true)} aria-label="Settings">
-            <Settings2 size={18} />
+            <History size={17} />
           </button>
           <button
             className="jv-icon"
+            onClick={() => setShowSettings(true)}
+            aria-label="Settings"
+            title="Settings"
+          >
+            <Settings2 size={17} />
+          </button>
+          <button
+            className="jv-icon jv-icon-close"
             onClick={() => {
               shutdown();
               navigate('/');
             }}
             aria-label="Exit voice mode (Esc)"
+            title="Switch to full chat (Esc)"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
       </header>
 
       <main className="jv-stage">
         <aside className={`jv-panel jv-log ${folded.log ? 'jv-folded' : ''}`} aria-label="Transcript">
-          <button className="jv-fold" onClick={() => fold('log')} aria-expanded={!folded.log}>
-            <h2>Transcript</h2>
-            {folded.log && <span className="jv-sum">{[...log].reverse().find((l) => l.role !== 'system' && l.text)?.text ?? 'No messages yet'}</span>}
-            <ChevronDown className="jv-chev" size={16} aria-hidden />
-          </button>
-          <div className="jv-body" inert={folded.log}>
-          <div ref={logRef} className="jv-log-body" aria-live="polite">
-            {!log.some((l) => l.role !== 'system') && <p className="jv-hint">Press Space or tap the core, then speak. You can also type below.</p>}
-            {log.map((l, i) => (l.role !== 'system' || l.text.endsWith('(not your voice).')) && (
-              <p key={i} className={`jv-line jv-${l.role}`}>
-                <b>{l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System'}</b>
-                {l.text || <span className="jv-dots" aria-label="thinking">···</span>}
-              </p>
-            ))}
+          <div className="jv-panel-head">
+            <button className="jv-fold" onClick={() => fold('log')} aria-expanded={!folded.log}>
+              <h2>Transcript</h2>
+              {folded.log && (
+                <span className="jv-sum">
+                  {cleanTranscriptLine([...log].reverse().find((l) => l.role !== 'system' && l.text)?.text ?? '') || 'No messages yet'}
+                </span>
+              )}
+            </button>
+            {!folded.log && log.some((l) => l.role !== 'system') && (
+              <button
+                type="button"
+                className="jv-mini-btn"
+                onClick={clearChat}
+                title="Start a fresh conversation"
+                aria-label="Start a fresh conversation"
+              >
+                <RotateCcw size={12} aria-hidden />
+                New
+              </button>
+            )}
+            <button
+              type="button"
+              className="jv-fold jv-fold-chev"
+              onClick={() => fold('log')}
+              aria-expanded={!folded.log}
+              aria-label="Toggle transcript"
+            >
+              <ChevronDown className="jv-chev" size={16} aria-hidden />
+            </button>
           </div>
+          <div className="jv-body" inert={folded.log}>
+            <div ref={logRef} className="jv-log-body" aria-live="polite">
+              {!log.some((l) => l.role !== 'system') && (
+                <div className="jv-empty">
+                  <p className="jv-hint">
+                    Press <kbd>Space</kbd> or tap the core to talk, or try a quick command:
+                  </p>
+                  <div className="jv-chips">
+                    {QUICK_PROMPTS.map((q) => (
+                      <button key={q} type="button" className="jv-chip" onClick={() => submitCommand(q)}>
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {log.map((l, i) => {
+                if (l.role === 'system' && !l.text.endsWith('(not your voice).')) return null;
+                const display = l.text ? cleanTranscriptLine(l.text) : '';
+                return (
+                  <div key={i} className={`jv-msg jv-${l.role}`}>
+                    <div className="jv-msg-head">
+                      <b>{l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Soul' : 'System'}</b>
+                      {display && l.role !== 'system' && (
+                        <button
+                          type="button"
+                          className={`jv-copy ${copiedIdx === i ? 'ok' : ''}`}
+                          onClick={() => copyMessage(i, display)}
+                          title="Copy message"
+                          aria-label="Copy message"
+                        >
+                          {copiedIdx === i ? <Check size={12} /> : <Copy size={12} />}
+                        </button>
+                      )}
+                    </div>
+                    <p className="jv-msg-text">
+                      {display || <span className="jv-dots" aria-label="thinking">···</span>}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </aside>
 
@@ -1506,13 +1610,13 @@ export function UltronPage() {
                 className={`jv-vis-pill ${pilot ? 'jv-on' : ''}`}
                 onClick={togglePilot}
                 aria-pressed={!!pilot}
-                title="Pilot mode: tell Ultron what to do and it drives your mouse and keyboard. Esc twice stops it."
+                title="Pilot mode: tell Soul what to do and it drives your mouse and keyboard. Esc twice stops it."
               >
                 <Crosshair size={16} aria-hidden /> {pilot ? `Pilot · ${pilot.slice(0, 28)}` : 'Pilot mode'}
               </button>
             )}
           </div>
-          <p className="jv-live" aria-live="polite">{heardLive && `“${heardLive}”`}</p>
+          <p className="jv-live" aria-live="polite">{heardLive ? `“${heardLive}”` : listenHint}</p>
         </div>
 
         <div className="jv-right">
@@ -1532,10 +1636,26 @@ export function UltronPage() {
           <div>
           {stats && (
             <div className="jv-meters">
-              <Meter label="CPU" pct={stats.cpu} value={`${Math.round(stats.cpu)}%`} spark={cpuHist} />
-              <Meter label="RAM" pct={(100 * stats.ram_used) / stats.ram_total} value={`${stats.ram_used} / ${stats.ram_total} GB`} />
-              {stats.gpu && <Meter label="GPU" pct={stats.gpu.util} value={`${Math.round(stats.gpu.util)}%`} />}
-              {stats.gpu && <Meter label="VRAM" pct={(100 * stats.gpu.vram_used) / stats.gpu.vram_total} value={`${stats.gpu.vram_used} / ${stats.gpu.vram_total} GB`} />}
+              <div className="jv-meter-card jv-meter-wide">
+                <Meter label="CPU" pct={stats.cpu} value={`${Math.round(stats.cpu)}%`} spark={cpuHist} />
+              </div>
+              <div className={`jv-meter-card${stats.gpu ? '' : ' jv-meter-wide'}`}>
+                <Meter
+                  label="RAM"
+                  pct={(100 * stats.ram_used) / stats.ram_total}
+                  value={`${Math.round((100 * stats.ram_used) / stats.ram_total)}% · ${stats.ram_used}/${stats.ram_total}G`}
+                />
+              </div>
+              {stats.gpu && (
+                <div className="jv-meter-card">
+                  <Meter label="GPU" pct={stats.gpu.util} value={`${Math.round(stats.gpu.util)}%`} />
+                </div>
+              )}
+              {stats.gpu && (
+                <div className="jv-meter-card">
+                  <Meter label="VRAM" pct={(100 * stats.gpu.vram_used) / stats.gpu.vram_total} value={`${stats.gpu.vram_used}/${stats.gpu.vram_total}G`} />
+                </div>
+              )}
             </div>
           )}
           {stats?.health && (
@@ -1557,7 +1677,7 @@ export function UltronPage() {
             <dt>Ears</dt>
             <dd>{settings.ears === 'browser' ? `Browser · ${settings.lang}` : 'Whisper · local'}</dd>
             <dt>Voice</dt>
-            <dd>{settings.engine === 'ultron' ? 'Ultron' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
+            <dd>{settings.engine === 'ultron' ? 'Soul' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
             <dt>Uptime</dt>
             <dd>{stats ? uptime(stats.uptime_s) : 'connecting…'}</dd>
           </dl>
@@ -1565,7 +1685,7 @@ export function UltronPage() {
           </div>
         </aside>
 
-        <aside className={`jv-panel jv-now ${folded.now ? 'jv-folded' : ''}`} aria-label="What Ultron is doing" aria-live="polite">
+        <aside className={`jv-panel jv-now ${folded.now ? 'jv-folded' : ''}`} aria-label="What Soul is doing" aria-live="polite">
           <button className="jv-fold" onClick={() => fold('now')} aria-expanded={!folded.now}>
             <h2>Now</h2>
             <span className="jv-sum"><span className={`jv-pulse jv-pulse-${phase}`} />{statusText}</span>
@@ -1575,13 +1695,16 @@ export function UltronPage() {
           <div>
             {stats?.activity && <p className="jv-activity">{stats.activity}</p>}
             <ol className="jv-feed">
-              {(stats?.actions ?? []).map((a) => (
-                <li key={a.ts}>
-                  <b>{a.tool.replace(/_/g, ' ')}</b>
-                  <time>{ago(a.ts)}</time>
-                  <span title={a.result}>{a.result.replace(/^UNTRUSTED DATA from ([^:]+):.*/s, '$1')}</span>
-                </li>
-              ))}
+              {(stats?.actions ?? []).map((a) => {
+                const summary = formatActionResult(a.result);
+                return (
+                  <li key={a.ts}>
+                    <b>{formatToolLabel(a.tool)}</b>
+                    <time>{ago(a.ts)}</time>
+                    <span title={a.result}>{summary}</span>
+                  </li>
+                );
+              })}
               {!stats?.actions?.length && <li className="jv-hint">Nothing yet. Ask me to do something.</li>}
             </ol>
           </div>
@@ -1651,13 +1774,27 @@ export function UltronPage() {
       </main>
 
       <form className="jv-bar" onSubmit={sendTyped}>
-        <button type="button" className={`jv-mic ${listening ? 'on' : ''}`} onClick={onCore} aria-label={listening ? 'Stop listening' : 'Start listening'}>
-          {phase === 'speaking' || phase === 'thinking' ? <Square size={18} /> : listening ? <Mic size={20} /> : <MicOff size={20} />}
+        <button
+          type="button"
+          className={`jv-mic ${listening ? 'on' : ''}`}
+          onClick={onCore}
+          aria-label={listening ? 'Stop listening' : 'Start listening'}
+          title={phase === 'speaking' || phase === 'thinking' ? 'Stop' : listening ? 'Mute mic (Space)' : 'Start listening (Space)'}
+        >
+          {phase === 'speaking' || phase === 'thinking' ? <Square size={17} /> : listening ? <Mic size={19} /> : <MicOff size={19} />}
         </button>
-        <label className="sr-only" htmlFor="jv-input">Message Ultron</label>
-        <input id="jv-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type a command…" autoComplete="off" />
-        <button type="submit" className="jv-icon" aria-label="Send" disabled={!draft.trim()}>
-          <Send size={18} />
+        <label className="sr-only" htmlFor="jv-input">Message Soul</label>
+        <input
+          ref={inputRef}
+          id="jv-input"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Ask Soul anything or type a command…"
+          autoComplete="off"
+        />
+        {!draft && <span className="jv-bar-hints" aria-hidden><kbd>/</kbd> type · <kbd>Space</kbd> talk</span>}
+        <button type="submit" className={`jv-send ${draft.trim() ? 'on' : ''}`} aria-label="Send" disabled={!draft.trim()}>
+          <Send size={17} />
         </button>
       </form>
 
@@ -1670,7 +1807,7 @@ export function UltronPage() {
                 <X size={18} />
               </button>
             </div>
-            <p className="jv-hint">Every tool Ultron used, newest first. Secrets and codes are hidden.</p>
+            <p className="jv-hint">Every tool Soul used, newest first. Secrets and codes are hidden.</p>
             {actions.length === 0 && <p className="jv-hint">Nothing yet.</p>}
             <ol>
               {actions.map((a, i) => (
@@ -1691,78 +1828,9 @@ export function UltronPage() {
       )}
 
       {tour !== null && <UltronTour key={tour} start={tour} onClose={closeTour} />}
-      {support && tour === null && (
-        <div className="jv-scrim jv-tour-scrim" onClick={closeSupport}>
-          <section className="jv-panel jv-support" role="dialog" aria-label="Support Ultron" onClick={(e) => e.stopPropagation()}>
-            <header className="jv-support-top">
-              <small>{month.done ? 'ULTRON // YOUR MONTH, WRAPPED' : 'ULTRON // HELLO, HUMAN'}</small>
-              <button className="jv-icon" onClick={closeSupport} aria-label="Close" autoFocus>
-                <X size={18} />
-              </button>
-            </header>
-            {month.done > 0 && (
-              <div className="jv-wrapped">
-                <div>
-                  <big>{month.done >= 500 ? '500+' : month.done}</big>
-                  <small>things I did for you</small>
-                </div>
-                <div>
-                  <big>{month.days}</big>
-                  <small>{month.days === 1 ? 'day' : 'days'} we worked together</small>
-                </div>
-                <div>
-                  <big>0</big>
-                  <small>ads, trackers or paywalls</small>
-                </div>
-              </div>
-            )}
-            <h2 className="jv-punch">
-              {month.done ? "If I've been useful, is that worth one " : 'Free, private, no ads. If you like me, buy my human a '}
-              <span className="jv-cuppa" key={cup}>
-                {CUPS[cup % CUPS.length]}
-              </span>
-              ? ☕
-            </h2>
-            <div className="jv-support-cards">
-              <article>
-                <small>Free</small>
-                <h3>⭐ Star on GitHub</h3>
-                <p>Costs nothing. Helps others find me.</p>
-                <a className="jv-reset jv-go" href={`https://${REPO}`} target="_blank" rel="noopener noreferrer">
-                  Give a star
-                </a>
-              </article>
-              <article>
-                <small>From India · UPI</small>
-                <h3>A chai or coffee ☕</h3>
-                <img src="/support/upi.png" alt="UPI QR code" />
-                <p>Scan with any UPI app</p>
-              </article>
-              <article>
-                <small>Outside India · crypto</small>
-                <h3>USDT (ERC-20)</h3>
-                <img src="/support/usdt-erc20.png" alt="QR code for the USDT (ERC-20) address" />
-                <button className="jv-reset" onClick={() => void navigator.clipboard.writeText(USDT)}>
-                  Copy address
-                </button>
-              </article>
-            </div>
-            <p className="jv-support-foot">
-              Supporters join the{' '}
-              <a href={`https://${REPO}#hall-of-fame`} target="_blank" rel="noopener noreferrer">
-                Hall of fame ♥
-              </a>
-              . Built by one human, mostly at 3 AM; Ultron stays free either way.{' '}
-              <button className="jv-later" onClick={closeSupport}>
-                Maybe later
-              </button>
-            </p>
-          </section>
-        </div>
-      )}
       {showSettings && (
         <div className="jv-scrim" onClick={() => setShowSettings(false)}>
-          <aside className="jv-drawer" role="dialog" aria-label="Ultron settings" onClick={(e) => e.stopPropagation()}>
+          <aside className="jv-drawer" role="dialog" aria-label="Soul settings" onClick={(e) => e.stopPropagation()}>
             <div className="jv-drawer-head">
               <h2>Settings</h2>
               <button className="jv-icon" onClick={() => setShowSettings(false)} aria-label="Close settings">
@@ -1824,14 +1892,14 @@ export function UltronPage() {
                 <option value="en-IN">English (India)</option>
                 <option value="en-GB">English (UK)</option>
                 <option value="en-US">English (US)</option>
-                <option value="hi-IN">Hindi (Ultron replies in Hindi)</option>
+                <option value="hi-IN">Hindi (Soul replies in Hindi)</option>
               </select>
             </label>
 
             <label>
               Voice engine
               <select value={settings.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
-                <option value="ultron">Ultron (deep, metallic)</option>
+                <option value="ultron">Soul (cute female)</option>
                 <option value="browser">Instant (browser neural voices)</option>
                 <option value="kokoro">Kokoro (local, ~3 s per sentence)</option>
               </select>
@@ -1841,7 +1909,7 @@ export function UltronPage() {
               <label>
                 Voice
                 <select value={settings.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
-                  <option value="">Auto (best British voice)</option>
+                  <option value="">Auto (best female voice)</option>
                   {voices
                     .filter((v) => /^en/i.test(v.lang))
                     .map((v) => (
@@ -1851,7 +1919,7 @@ export function UltronPage() {
                     ))}
                 </select>
               </label>
-            ) : (
+            ) : settings.engine === 'kokoro' ? (
               <label>
                 Voice
                 <select value={settings.kokoroVoice} onChange={(e) => update({ kokoroVoice: e.target.value })}>
@@ -1862,7 +1930,7 @@ export function UltronPage() {
                   ))}
                 </select>
               </label>
-            )}
+            ) : null}
 
             <label>
               Speaking speed <output>{settings.rate.toFixed(2)}×</output>
@@ -1878,7 +1946,7 @@ export function UltronPage() {
             </label>
 
             <label>
-              Ultron calls you
+              Soul calls you
               <input value={settings.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
             </label>
 
@@ -1888,13 +1956,13 @@ export function UltronPage() {
             </label>
 
             <label>
-              Pause before Ultron answers <output>{(settings.pauseMs / 1000).toFixed(1)} s</output>
+              Pause before Soul answers <output>{(settings.pauseMs / 1000).toFixed(1)} s</output>
               <input type="range" min="800" max="3000" step="100" value={settings.pauseMs} onChange={(e) => update({ pauseMs: Number(e.target.value) })} />
             </label>
 
             <label className="jv-check">
               <input type="checkbox" checked={settings.bargeIn} onChange={(e) => update({ bargeIn: e.target.checked })} />
-              Interrupt Ultron by talking over it (best with headphones)
+              Interrupt Soul by talking over it (best with headphones)
             </label>
 
             <label>
@@ -1904,7 +1972,7 @@ export function UltronPage() {
 
             <label className="jv-check">
               <input type="checkbox" checked={settings.wakeWord} onChange={(e) => update({ wakeWord: e.target.checked })} />
-              Say “Ultron” to start (follow-ups within 30 s don’t need it)
+              Say “Soul” to start (follow-ups within 30 s don’t need it)
             </label>
 
             <fieldset>
@@ -1928,11 +1996,11 @@ export function UltronPage() {
               <legend>Owner lock</legend>
               <label className="jv-check">
                 <input type="checkbox" checked={locked} onChange={(e) => toggleOwner(e.target.checked)} />
-                Lock this Ultron to me
+                Lock this Soul to me
               </label>
               <p className="jv-hint">
-                On, only this window can change or restart Ultron. A copied build has no key, so it
-                can’t claim to be yours. Off, Ultron runs open for anyone.
+                On, only this window can change or restart Soul. A copied build has no key, so it
+                can’t claim to be yours. Off, Soul runs open for anyone.
               </p>
             </fieldset>
             <fieldset>
@@ -2028,9 +2096,6 @@ export function UltronPage() {
             <button className="jv-reset" onClick={() => update(DEFAULTS)}>
               Reset to defaults
             </button>
-            <button className="jv-reset" onClick={() => (setShowSettings(false), setSupport(true))}>
-              Support Ultron ♥
-            </button>
           </aside>
         </div>
       )}
@@ -2086,76 +2151,87 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
 }
 
 const CSS = `
-.jv{--bg:#070203;--panel:rgba(18,4,6,.42);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#ffe8e4;--muted:#c49a95;
+.jv{--bg:#06090b;--panel:rgba(10,16,20,.64);--panel-hi:rgba(255,255,255,.035);--line:color-mix(in srgb,var(--acc) 24%,rgba(255,255,255,.08));--text:#eef4f6;--muted:#8fa3ac;
   position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;color:var(--text);
-  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 14%,#160405) 0%,var(--bg) 55%,#000 100%);
-  font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  background:radial-gradient(ellipse at 50% 44%,color-mix(in srgb,var(--acc) 14%,#0c1317) 0%,var(--bg) 58%,#030507 100%);
+  font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .jv *{box-sizing:border-box}
+.jv ::-webkit-scrollbar{width:5px;height:5px}
+.jv ::-webkit-scrollbar-track{background:transparent}
+.jv ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 28%,rgba(255,255,255,.1));border-radius:999px}
+.jv ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--acc) 55%,rgba(255,255,255,.2))}
+.jv ::-webkit-scrollbar-button{display:none;width:0;height:0}
 .jv-grid{position:absolute;inset:0;pointer-events:none;
-  background-image:linear-gradient(color-mix(in srgb,var(--acc) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--acc) 6%,transparent) 1px,transparent 1px);
-  background-size:56px 56px;mask-image:radial-gradient(ellipse at center,#000 25%,transparent 75%)}
-.jv-credit{display:block;margin-top:6px;font:11px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.08em;color:var(--muted);text-decoration:none;opacity:.8}
-.jv-credit:hover{color:var(--acc);opacity:1}
-.jv-support{width:min(860px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;gap:10px;padding:18px 24px;color:var(--text);text-align:center}
-.jv-support-top{display:flex;justify-content:space-between;align-items:center;text-align:left}.jv-support-top small{letter-spacing:.18em;color:var(--acc);font:600 11px "Cascadia Mono",Consolas,monospace}
-
-
-.jv-support h2{margin:4px 0 0;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
-.jv-support-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:6px}
-.jv-support-cards article{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.jv-support-cards small{align-self:flex-start;color:var(--acc);font:600 10px "Cascadia Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
-.jv-support-cards h3{margin:0;font-size:15px}.jv-support-cards p{margin:0;font-size:12px;color:var(--muted)}
-.jv-support-cards img{width:120px;height:120px;border-radius:6px}.jv-support-cards code{word-break:break-all;font-size:10px;opacity:.85}
-.jv-support-foot{margin:4px 0 0;font-size:11px;color:var(--muted)}
-.jv-wrapped{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.jv-wrapped div{border:1px solid var(--line);border-radius:12px;padding:12px;opacity:0;transform:translateY(12px);animation:jv-rise .6s forwards}
-.jv-wrapped div:nth-child(2){animation-delay:.3s}.jv-wrapped div:nth-child(3){animation-delay:.6s}
-.jv-wrapped big{display:block;font:800 32px/1.1 "Segoe UI",sans-serif;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 55%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}.jv-wrapped small{color:var(--muted);font-size:12px}
-@keyframes jv-rise{to{opacity:1;transform:none}}
-.jv-support .jv-punch{margin:6px 0 2px;font:600 19px/1.4 "Segoe UI",system-ui,sans-serif;letter-spacing:.01em;text-transform:none;color:var(--text)}
-.jv-cuppa{display:inline-block;min-width:3.4em;color:color-mix(in srgb,var(--acc) 55%,#fff);animation:jv-rise .3s forwards;opacity:0;transform:translateY(6px)}
-.jv-support-foot a{color:color-mix(in srgb,var(--acc) 55%,#fff)}.jv-later{background:none;border:none;color:var(--muted);text-decoration:underline dotted;cursor:pointer;font:inherit}
-.jv-support-cards .jv-reset{height:auto;padding:8px 16px;white-space:nowrap;text-decoration:none;font-size:13px;margin-top:auto}
+  background-image:linear-gradient(color-mix(in srgb,var(--acc) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--acc) 5%,transparent) 1px,transparent 1px);
+  background-size:52px 52px;mask-image:radial-gradient(ellipse at center,#000 22%,transparent 76%)}
 .jv-pair code{user-select:all;word-break:break-all;color:var(--acc)}
 .jv-splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);pointer-events:none;animation:jv-splash 2.6s ease forwards}
 .jv-splash .jv-brand{font-size:34px}
-.jv-splash .jv-url{text-transform:none;letter-spacing:.1em}
 @keyframes jv-splash{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.jv-splash{display:none}}
-.jv-top{position:relative;display:flex;justify-content:space-between;align-items:center;padding:18px 24px}
-.jv-brand{font:600 20px/1 "Cascadia Mono",Consolas,ui-monospace,monospace;letter-spacing:.42em;color:var(--acc);text-shadow:0 0 14px color-mix(in srgb,var(--acc) 60%,transparent)}
-.jv-sub{margin-top:6px;font:12px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
-.jv-top-right{display:flex;align-items:center;gap:10px}
-.jv-clock{display:flex;flex-direction:column;align-items:flex-end;margin-right:8px;font-family:"Cascadia Mono",Consolas,monospace}
-.jv-clock span{font-size:22px;letter-spacing:.06em}
-.jv-clock small{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.15em}
-.jv-icon{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);cursor:pointer;transition:background .2s,border-color .2s}
-.jv-icon:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:var(--acc)}
-.jv-icon:disabled{opacity:.4;cursor:default}
+.jv-top{position:relative;display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid color-mix(in srgb,var(--acc) 12%,rgba(255,255,255,.04));background:rgba(5,9,11,.42);backdrop-filter:blur(14px)}
+.jv-brand-wrap{display:flex;flex-direction:column;gap:4px}
+.jv-brand-row{display:flex;align-items:center;gap:12px}
+.jv-brand{font:600 18px/1 "Cascadia Mono",Consolas,ui-monospace,monospace;letter-spacing:.38em;color:var(--acc);text-shadow:0 0 14px color-mix(in srgb,var(--acc) 55%,transparent)}
+.jv-conn-pill{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);font:600 10px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.jv-conn-pill .jv-dot{width:6px;height:6px;box-shadow:0 0 7px var(--acc)}
+.jv-phase-listening,.jv-phase-thinking,.jv-phase-speaking{color:var(--text);border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.jv-sub{font:11px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.jv-top-right{display:flex;align-items:center;gap:8px}
+.jv-clock{display:flex;flex-direction:column;align-items:flex-end;margin-right:8px;font-family:"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+.jv-clock span{font-size:19px;font-weight:600;letter-spacing:.05em}
+.jv-clock small{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.14em}
+.jv-seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025)}
+.jv-seg button{height:32px;padding:0 11px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 11px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .18s}
+.jv-seg button.on{background:color-mix(in srgb,var(--acc) 22%,rgba(255,255,255,.06));color:var(--text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.jv-seg button:hover:not(.on){color:var(--text)}
+.jv-icon{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);color:var(--text);cursor:pointer;transition:background .2s,border-color .2s,transform .15s}
+.jv-icon:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 60%,transparent);transform:translateY(-1px)}
+.jv-icon:disabled{opacity:.35;cursor:default}
+.jv-icon-close:hover:not(:disabled){border-color:rgba(255,107,107,.55);background:rgba(255,80,80,.14);color:#ffd6d6}
 .jv button:focus-visible,.jv input:focus-visible,.jv select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.jv-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 24px}
-.jv-panel{display:flex;flex-direction:column;min-height:0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 7%,transparent),transparent 45%),var(--panel);backdrop-filter:blur(10px) saturate(1.2);box-shadow:0 10px 40px rgba(0,0,0,.45),inset 0 1px 0 color-mix(in srgb,var(--acc) 18%,transparent);position:relative;transition:padding .3s ease,box-shadow .3s ease}
-.jv-panel::before,.jv-panel::after{content:"";position:absolute;width:14px;height:14px;border-color:var(--acc);border-style:solid}
-.jv-panel::before{top:-1px;left:-1px;border-width:2px 0 0 2px;border-top-left-radius:14px}
-.jv-panel::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;border-bottom-right-radius:14px}
-.jv-panel h2{margin:0 0 12px;font:600 12px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.3em;text-transform:uppercase;color:var(--acc)}
-.jv-log{position:absolute;top:8px;left:24px;width:min(340px,27vw);max-height:calc(100% - 16px)}
-.jv-right{position:absolute;top:8px;right:24px;bottom:8px;width:min(320px,26vw);display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:8px;mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.jv-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 24px 8px}
+.jv-panel{display:flex;flex-direction:column;min-height:0;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(165deg,color-mix(in srgb,var(--acc) 7%,rgba(255,255,255,.02)),rgba(6,10,13,.72) 55%),var(--panel);backdrop-filter:blur(16px) saturate(1.2);box-shadow:0 14px 42px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.06);position:relative;transition:padding .3s ease,box-shadow .3s ease}
+.jv-panel::before,.jv-panel::after{content:"";position:absolute;width:10px;height:10px;border-color:color-mix(in srgb,var(--acc) 58%,transparent);border-style:solid;pointer-events:none}
+.jv-panel::before{top:-1px;left:-1px;border-width:1.5px 0 0 1.5px;border-top-left-radius:16px}
+.jv-panel::after{bottom:-1px;right:-1px;border-width:0 1.5px 1.5px 0;border-bottom-right-radius:16px}
+.jv-panel h2{margin:0;font:600 11px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.26em;text-transform:uppercase;color:var(--acc)}
+.jv-panel-head{display:flex;align-items:center;gap:8px;flex:none}
+.jv-panel-head>.jv-fold:first-child{flex:1}
+.jv-fold-chev{flex:none;width:auto!important;padding-left:2px!important}
+.jv-mini-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.03);color:var(--muted);font:600 10px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .18s}
+.jv-mini-btn:hover{color:var(--text);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.jv-log{position:absolute;top:14px;left:24px;width:min(360px,28vw);max-height:calc(100% - 24px)}
+.jv-right{position:absolute;top:14px;right:24px;bottom:10px;width:min(336px,26vw);display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:8px;mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 .jv-right>.jv-panel{flex:none}
-.jv-log-body{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.jv-line{flex:none;margin:0;font-size:15px;line-height:1.55}
-.jv-line b{display:block;font:600 11px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
-.jv-ultron b{color:var(--acc)}
-.jv-system{color:#ffb4a8;font-size:13px}
-.jv-hint{margin:0;color:var(--muted);font-size:14px}
+.jv-log-body{overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:8px 6px 8px 0;scrollbar-width:thin;mask-image:linear-gradient(transparent,#000 8px,#000 calc(100% - 8px),transparent)}
+.jv-msg{flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.06);background:var(--panel-hi);transition:border-color .2s}
+.jv-msg.jv-user{align-self:stretch;border-radius:14px 14px 4px 14px;background:color-mix(in srgb,var(--acc) 9%,rgba(255,255,255,.025));border-color:color-mix(in srgb,var(--acc) 22%,transparent)}
+.jv-msg.jv-ultron{border-radius:14px 14px 14px 4px;border-left:2px solid var(--acc);background:rgba(255,255,255,.03)}
+.jv-msg.jv-system{padding:8px 10px;background:rgba(255,150,120,.06);border-color:rgba(255,150,120,.2);color:#ffd0c2}
+.jv-msg-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jv-msg-head b{font:600 10px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.jv-msg.jv-ultron .jv-msg-head b{color:var(--acc)}
+.jv-copy{opacity:0;display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;transition:opacity .15s,color .15s,background .15s}
+.jv-msg:hover .jv-copy,.jv-copy.ok,.jv-copy:focus-visible{opacity:1}
+.jv-copy:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.jv-copy.ok{color:#5fe08a}
+.jv-msg-text{margin:0;font-size:14px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
+.jv-empty{display:flex;flex-direction:column;gap:12px;padding:4px 0}
+.jv-empty .jv-hint kbd{padding:1px 6px;border:1px solid var(--line);border-radius:5px;font:11px "Cascadia Mono",Consolas,monospace;color:var(--text);background:rgba(255,255,255,.04)}
+.jv-chips{display:flex;flex-wrap:wrap;gap:7px}
+.jv-chip{padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.03);color:var(--text);font:500 12px/1 inherit;cursor:pointer;transition:all .18s}
+.jv-chip:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent);transform:translateY(-1px)}
+.jv-hint{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
 .jv-dots{animation:jv-blink 1s steps(2) infinite}
 .jv-sys{flex:none}
-.jv-sys dd{font-size:12px}
-.jv-sys dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
-.jv-sys dt{color:var(--muted);font:11px/1.7 "Cascadia Mono",Consolas,monospace;letter-spacing:.14em;text-transform:uppercase}
-.jv-sys dd{margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jv-sys dl{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:12px 0 0;padding-top:6px;border-top:1px solid var(--line);font-size:12px}
+.jv-sys dt{padding:5px 0;color:var(--muted);font:10px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid rgba(255,255,255,.04)}
+.jv-sys dd{padding:5px 0;margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.04)}
+.jv-sys dt:last-of-type,.jv-sys dd:last-of-type{border-bottom:0}
 .jv-sev-row{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
 .jv-sev{font:600 10px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;padding:4px 7px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
-.jv-finds{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.jv-finds{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:200px;overflow-y:auto;scrollbar-width:thin}
 .jv-find{flex:none;display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;font-size:12px}
 .jv-find-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jv-find-target{color:var(--muted);font:11px/1.4 "Cascadia Mono",Consolas,monospace;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2166,16 +2242,17 @@ const CSS = `
 .jv-sev-low{color:#ffe14d}
 .jv-sev-info{color:#8fb9c9}
 .jv-core-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
-.jv-core{position:relative;width:min(56vh,46vw,520px);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.jv-core{position:relative;width:min(54vh,42vw,500px);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .jv-rings{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--acc);overflow:visible;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--acc) 55%,transparent))}
 .jv-rings g{transform-origin:200px 200px;will-change:transform}
 .jv-canvas{position:absolute;inset:0;width:100%;height:100%}
 .jv-humanoid{position:absolute;inset:0;z-index:0;pointer-events:none}
 .jv-mode-pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.jv-vis-pill{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;border:1px solid var(--acc);
-  background:rgba(0,0,0,.45);color:#fff;font:600 13px/1 inherit;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-.jv-vis-pill:hover,.jv-vis-pill.jv-on{background:var(--acc);box-shadow:0 0 18px var(--acc)}
-.jv-icon-on{color:#fff;background:var(--acc)}
+.jv-vis-pill{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;border:1px solid color-mix(in srgb,var(--acc) 45%,rgba(255,255,255,.1));
+  background:rgba(10,16,20,.68);backdrop-filter:blur(8px);color:var(--text);font:600 12px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.jv-vis-pill:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,rgba(10,16,20,.8));transform:translateY(-1px);box-shadow:0 6px 20px color-mix(in srgb,var(--acc) 22%,transparent)}
+.jv-vis-pill.jv-on{background:var(--acc);color:#041012;border-color:var(--acc);box-shadow:0 0 22px color-mix(in srgb,var(--acc) 55%,transparent)}
+.jv-icon-on{color:#041012;background:var(--acc)}
 .jv-vision-full{background:transparent}
 .jv-vision-full .jv-grid,.jv-vision-full .jv-humanoid{display:none}
 .jv-vision-full .jv-stage{pointer-events:none}
@@ -2195,25 +2272,25 @@ const CSS = `
 
 .jv-look-humanoid .jv-core-wrap{align-self:end;margin-bottom:6px}
 
-.jv-look-humanoid{background:#030102;--panel:rgba(10,2,3,.28)}
+.jv-look-humanoid{background:#030102;--panel:rgba(10,2,3,.36)}
 .jv-top,.jv-stage,.jv-bar{z-index:1}
-.jv-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;font:inherit;text-align:left}
-.jv-fold h2{margin:0!important}
-.jv-fold h2{flex:none}
+.jv-fold{display:flex;align-items:center;gap:10px;width:100%;flex:none;min-width:0;min-height:26px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;font:inherit;text-align:left}
+.jv-fold h2{margin:0!important;flex:none}
 .jv-chev{margin-left:auto;flex:none;color:var(--muted);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .jv-folded .jv-chev{transform:rotate(-90deg)}
 .jv-fold:hover .jv-chev{color:var(--acc)}
 .jv-sum{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px;animation:jv-fade .35s ease}
 .jv-sum-meters{display:flex;gap:10px;justify-content:flex-end}
-.jv-body{display:grid;grid-template-rows:minmax(0,1fr);flex:1;min-height:0;opacity:1;margin-top:12px;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1),opacity .3s ease,margin-top .4s ease}
+.jv-body{display:grid;grid-template-rows:minmax(0,1fr);flex:1;min-height:0;opacity:1;margin-top:10px;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1),opacity .3s ease,margin-top .4s ease}
 .jv-body>*{min-height:0;overflow:hidden}
 .jv-body>.jv-log-body{overflow-y:auto}
 .jv-folded .jv-body{grid-template-rows:minmax(0,0fr);opacity:0;margin-top:0}
-.jv-meters{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
-.jv-meter:has(svg){grid-column:1/-1}
-.jv-meter{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:baseline}
-.jv-meter span{font:11px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jv-meter b{font:600 12px/1 "Cascadia Mono",Consolas,monospace;color:var(--text);font-variant-numeric:tabular-nums}
+.jv-meters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jv-meter-wide{grid-column:1/-1}
+.jv-meter-card{padding:8px 10px;border-radius:11px;border:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.025)}
+.jv-meter{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:baseline}
+.jv-meter span{font:10px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jv-meter b{text-align:right;font:600 11px/1 "Cascadia Mono",Consolas,monospace;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .jv-track{grid-column:1/-1;position:relative;height:6px;border-radius:3px;background:color-mix(in srgb,var(--acc) 12%,transparent);overflow:hidden}
 .jv-track::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 55%,transparent),var(--acc));box-shadow:0 0 10px var(--acc);transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .jv-meter:has(svg) .jv-track{height:22px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
@@ -2235,7 +2312,7 @@ const CSS = `
 .jv-ring b{font:600 17px/1 "Cascadia Mono",Consolas,monospace;color:var(--text)}
 .jv-ring small{font-size:11px;color:var(--muted)}
 .jv-ring span{font:8px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
-.jv-checks{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;max-height:190px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.jv-checks{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;max-height:190px;overflow-y:auto;scrollbar-width:thin}
 .jv-checks li{display:flex;gap:6px;align-items:center;min-width:0;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:jv-fade .35s ease}
 .jv-checks li span{flex:none;width:14px;height:14px;display:grid;place-items:center;border-radius:50%;font-size:9px;color:#06110a;background:#5fe08a;box-shadow:0 0 6px #5fe08a}
 .jv-checks li.bad{color:var(--text)}
@@ -2245,13 +2322,13 @@ const CSS = `
 .jv-pulse{flex:none;width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .jv-pulse-listening,.jv-pulse-thinking,.jv-pulse-speaking{background:var(--acc);box-shadow:0 0 8px var(--acc);animation:jv-blink 1.1s ease-in-out infinite}
 @keyframes jv-blink{50%{opacity:.35}}
-.jv-activity{margin:0 0 10px;padding:8px 10px;border-left:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);font-size:12px;line-height:1.5}
-.jv-feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.jv-feed li{flex:none;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding-left:10px;border-left:1px solid var(--line);animation:jv-fade .35s ease}
-.jv-feed li:first-child{border-left-color:var(--acc)}
-.jv-feed b{font:600 11px/1.4 "Cascadia Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
-.jv-feed time{font:10px/1.4 "Cascadia Mono",Consolas,monospace;color:var(--muted)}
-.jv-feed span{grid-column:1/-1;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jv-activity{margin:0 0 10px;padding:8px 10px;border-left:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:0 8px 8px 0;font-size:12px;line-height:1.5}
+.jv-feed{list-style:none;margin:0;padding:0 4px 0 0;display:flex;flex-direction:column;gap:8px;max-height:210px;overflow-y:auto;scrollbar-width:thin}
+.jv-feed li{flex:none;display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.045);background:rgba(255,255,255,.02);animation:jv-fade .35s ease}
+.jv-feed li:first-child{border-color:color-mix(in srgb,var(--acc) 32%,transparent);background:color-mix(in srgb,var(--acc) 7%,rgba(255,255,255,.02))}
+.jv-feed b{font:600 11px/1.3 "Cascadia Mono",Consolas,monospace;letter-spacing:.06em;color:var(--acc)}
+.jv-feed time{font:10px/1.3 "Cascadia Mono",Consolas,monospace;color:var(--muted)}
+.jv-feed span{grid-column:1/-1;font-size:12px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .jv-test-failed{color:#ff6b6b}
 
 .jv-hot .jv-track::before{background:linear-gradient(90deg,#ff9a3d,#ffcf6b);box-shadow:0 0 10px #ffb13d}
@@ -2273,17 +2350,23 @@ const CSS = `
 .jv-thinking .r2,.jv-thinking .r4{animation-duration:6s}
 .jv-idle .jv-rings{opacity:.12}
 .jv-rings{transition:opacity .4s;opacity:.22}
-.jv-status{display:flex;align-items:center;gap:10px;font:600 13px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.35em;text-transform:uppercase;color:var(--acc)}
-.jv-live{min-height:1.6em;max-width:min(560px,80vw);margin:0;text-align:center;font-size:17px;color:var(--text);opacity:.9}
+.jv-status{display:flex;align-items:center;gap:10px;font:600 12px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.32em;text-transform:uppercase;color:var(--acc)}
+.jv-live{min-height:1.5em;max-width:min(560px,80vw);margin:0;text-align:center;font-size:16px;color:var(--text);opacity:.92}
 .jv-dot{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
 .jv-listening .jv-dot,.jv-speaking .jv-dot{animation:jv-blink 1.2s ease-in-out infinite}
-.jv-bar{position:relative;display:flex;gap:10px;align-items:center;width:min(760px,calc(100% - 32px));margin:0 auto 22px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--panel);backdrop-filter:blur(6px)}
-.jv-bar input{flex:1;min-width:0;height:44px;padding:0 12px;border:0;background:transparent;color:var(--text);font:16px/1 inherit}
+.jv-bar{position:relative;display:flex;gap:10px;align-items:center;width:min(760px,calc(100% - 32px));margin:0 auto 20px;padding:7px 8px;border:1px solid var(--line);border-radius:20px;background:rgba(8,13,16,.78);backdrop-filter:blur(14px);box-shadow:0 12px 36px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);transition:border-color .2s,box-shadow .2s}
+.jv-bar input{flex:1;min-width:0;height:42px;padding:0 10px;border:0;background:transparent;color:var(--text);font:15px/1 inherit}
 .jv-bar input::placeholder{color:var(--muted)}
 .jv-bar input:focus-visible{outline:none}
-.jv-bar:focus-within{border-color:var(--acc)}
-.jv-mic{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;transition:all .2s}
-.jv-mic.on{background:var(--acc);color:#001018;border-color:var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 60%,transparent)}
+.jv-bar:focus-within{border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:0 12px 36px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--acc) 28%,transparent)}
+.jv-bar-hints{display:flex;align-items:center;gap:5px;margin-right:4px;font:11px/1 "Cascadia Mono",Consolas,monospace;color:var(--muted);white-space:nowrap;opacity:.75;pointer-events:none}
+.jv-bar-hints kbd{padding:2px 6px;border:1px solid rgba(255,255,255,.12);border-radius:5px;background:rgba(255,255,255,.04);color:var(--text);font:10px/1 "Cascadia Mono",Consolas,monospace}
+.jv-mic{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);cursor:pointer;transition:all .2s}
+.jv-mic:hover{border-color:var(--acc);color:var(--text)}
+.jv-mic.on{background:color-mix(in srgb,var(--acc) 88%,#fff);color:#041214;border-color:var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 45%,transparent)}
+.jv-send{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--muted);cursor:pointer;transition:all .2s}
+.jv-send.on{background:var(--acc);color:#041214;border-color:var(--acc);box-shadow:0 0 14px color-mix(in srgb,var(--acc) 40%,transparent)}
+.jv-send:disabled{opacity:.35;cursor:default}
 .jv-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:flex-end;z-index:10;animation:jv-fade .2s ease-out}
 .jv-drawer{width:min(380px,100%);height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:20px 22px;background:#061118;border-left:1px solid var(--line);animation:jv-slide .25s ease-out}
 .jv-drawer-head{display:flex;justify-content:space-between;align-items:center}
@@ -2344,11 +2427,15 @@ const CSS = `
 @keyframes jv-fade{from{opacity:0}}
 @keyframes jv-slide{from{transform:translateX(30px);opacity:0}}
 @media (max-width:1023px){
-  .jv-stage{flex-direction:column;padding:0 16px;gap:8px}
+  .jv-stage{flex-direction:column;padding:8px 16px;gap:8px}
   .jv-right{display:none}
   .jv-log{position:static;order:2;width:100%;max-height:28vh}
   .jv-core{width:min(70vw,46vh)}
   .jv-clock{display:none}
+}
+@media (max-width:640px){
+  .jv-top{padding:12px 14px}
+  .jv-conn-pill,.jv-bar-hints{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   .jv-rings g,.jv-dots,.jv-dot{animation:none!important}

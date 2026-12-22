@@ -172,6 +172,12 @@ TOOLS = [
         {"action": _S},
         ["action"],
     ),
+    _fn(
+        "knowledge_search",
+        "Search the user's saved local docs, Soul profile, companion guide, and usage summary.",
+        {"query": _S},
+        ["query"],
+    ),
 ]
 NAMES = {t["function"]["name"] for t in TOOLS}
 
@@ -351,7 +357,7 @@ def _scheduler() -> None:
                 push_event("brief", text)
                 _telegram(f"☀️ {text}")
         except Exception:
-            logger.warning("Ultron scheduler error", exc_info=True)
+            logger.warning("Soul scheduler error", exc_info=True)
         time.sleep(15)
 
 
@@ -382,21 +388,24 @@ def start() -> None:
 
 
 # -- calendar ---------------------------------------------------------------------
-_CAL_CACHE: dict[str, Any] = {"at": 0.0, "cal": None}
+_CAL_CACHE: dict[str, Any] = {"at": 0.0, "cal": None, "url": ""}
 
 
 def _calendar() -> Any:
     import icalendar
+    from ultron.server.cloud_router import env_or_cloud_file
 
-    url = os.environ.get("GOOGLE_CALENDAR_ICS", "").strip()
+    url = env_or_cloud_file("GOOGLE_CALENDAR_ICS")
     if not url.startswith("https://"):
         raise RuntimeError(
             "Calendar isn't connected yet: add GOOGLE_CALENDAR_ICS (the secret iCal address) to cloud-keys.env"
         )
-    if time.time() - _CAL_CACHE["at"] > 300:
+    if url != _CAL_CACHE.get("url") or time.time() - _CAL_CACHE["at"] > 300:
         r = httpx.get(url, timeout=20, follow_redirects=True)
         r.raise_for_status()
-        _CAL_CACHE.update(at=time.time(), cal=icalendar.Calendar.from_ical(r.content))
+        _CAL_CACHE.update(
+            at=time.time(), cal=icalendar.Calendar.from_ical(r.content), url=url
+        )
     return _CAL_CACHE["cal"]
 
 
@@ -860,6 +869,31 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             "action": "power",
             "args": {"action": action},
         }
+
+    if name == "knowledge_search":
+        query = str(args.get("query", "")).strip()
+        if not query:
+            return "What would you like me to look up in your saved local docs?"
+        from ultron.connectors.store import KnowledgeStore
+
+        store = KnowledgeStore()
+        try:
+            hits = store.retrieve(query, limit=4)
+        finally:
+            store.close()
+        if not hits:
+            return "No matching notes found in your local knowledge base."
+        return _untrusted(
+            "the user's local knowledge base (facts only)",
+            [
+                {
+                    "title": (getattr(h, "metadata", None) or {}).get("title", ""),
+                    "source": (getattr(h, "metadata", None) or {}).get("source", ""),
+                    "content": (getattr(h, "content", "") or "")[:400],
+                }
+                for h in hits
+            ],
+        )
 
     return f"Unknown assistant tool {name}"
 

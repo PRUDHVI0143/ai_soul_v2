@@ -228,6 +228,7 @@ docs = [
 
 
 [project.scripts]
+soul = "ultron.cli.soul_cmd:main"
 ultron = "ultron.cli:main"
 openjarvis-eval = "ultron.evals.cli:main"
 

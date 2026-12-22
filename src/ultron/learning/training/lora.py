@@ -9,6 +9,8 @@ dataclass works without any optional deps; :class:`LoRATrainer` raises
 from __future__ import annotations
 
 import logging
+import math
+import random
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -88,6 +90,7 @@ class LoRATrainingConfig:
     warmup_ratio: float = 0.1
     max_grad_norm: float = 1.0
     max_seq_length: int = 2048
+    seed: int = 42
 
     # QLoRA
     use_4bit: bool = False
@@ -167,6 +170,7 @@ class LoRATrainer:
         dataset: List[Dict[str, Any]] = []
         for pair in pairs:
             text = self._format_pair(pair)
+            prompt_text = self._format_prompt(pair)
             encoding = self.tokenizer(
                 text,
                 truncation=True,
@@ -174,10 +178,17 @@ class LoRATrainer:
                 padding="max_length",
                 return_tensors="pt",
             )
+            prompt_enc = self.tokenizer(
+                prompt_text,
+                truncation=True,
+                max_length=self.config.max_seq_length,
+                return_tensors="pt",
+            )
             dataset.append(
                 {
                     "input_ids": encoding["input_ids"].squeeze(0),
                     "attention_mask": encoding["attention_mask"].squeeze(0),
+                    "prompt_len": int(prompt_enc["input_ids"].shape[1]),
                     "text": text,
                 }
             )
@@ -211,6 +222,12 @@ class LoRATrainer:
             lr=self.config.learning_rate,
             weight_decay=self.config.weight_decay,
         )
+        steps_per_epoch = max(
+            1, (len(dataset) + self.config.batch_size - 1) // self.config.batch_size
+        )
+        total_train_steps = max(1, steps_per_epoch * self.config.num_epochs)
+        warmup_steps = int(total_train_steps * max(0.0, min(self.config.warmup_ratio, 0.5)))
+        scheduler = self._build_scheduler(optimizer, total_train_steps, warmup_steps)
 
         total_steps = 0
         cumulative_loss = 0.0
@@ -219,10 +236,10 @@ class LoRATrainer:
         self.model.train()
 
         for epoch in range(self.config.num_epochs):
-            epoch_loss = self._train_epoch(dataset, optimizer)
-            steps_in_epoch = max(
-                1, (len(dataset) + self.config.batch_size - 1) // self.config.batch_size
-            )
+            epoch_items = list(dataset)
+            random.Random(self.config.seed + epoch).shuffle(epoch_items)
+            epoch_loss = self._train_epoch(epoch_items, optimizer, scheduler=scheduler)
+            steps_in_epoch = steps_per_epoch
             total_steps += steps_in_epoch
             cumulative_loss += epoch_loss * steps_in_epoch
             num_loss_steps += steps_in_epoch
@@ -264,6 +281,8 @@ class LoRATrainer:
             )
 
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        if getattr(self.tokenizer, "padding_side", None) != "right":
+            self.tokenizer.padding_side = "right"
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
@@ -280,7 +299,8 @@ class LoRATrainer:
 
         self._ensure_tokenizer()
 
-        model_kwargs: Dict[str, Any] = {"torch_dtype": torch.bfloat16}
+        dtype = torch.float32 if self.device == "cpu" else torch.bfloat16
+        model_kwargs: Dict[str, Any] = {"torch_dtype": dtype}
 
         if self.config.use_4bit:
             try:
@@ -309,6 +329,8 @@ class LoRATrainer:
         if self.config.gradient_checkpointing and hasattr(
             self.model, "gradient_checkpointing_enable"
         ):
+            if hasattr(self.model, "config"):
+                self.model.config.use_cache = False
             self.model.gradient_checkpointing_enable(
                 gradient_checkpointing_kwargs={"use_reentrant": False}
             )
@@ -335,19 +357,49 @@ class LoRATrainer:
             self.config.target_modules,
         )
 
-    def _format_pair(self, pair: Dict[str, Any]) -> str:
-        """Format an SFT pair as a chat-style training string."""
+    def _format_prompt(self, pair: Dict[str, Any]) -> str:
+        """Format the system + user prompt prefix ending right before the assistant reply."""
+        system_prompt = str(pair.get("system") or "").strip()
         user_input = pair.get("input", "")
-        assistant_output = pair.get("output", "")
+        messages: List[Dict[str, str]] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": user_input})
 
         if self.tokenizer is not None and hasattr(
             self.tokenizer, "apply_chat_template"
         ):
             try:
-                messages = [
-                    {"role": "user", "content": user_input},
-                    {"role": "assistant", "content": assistant_output},
-                ]
+                return self.tokenizer.apply_chat_template(
+                    messages,
+                    tokenize=False,
+                    add_generation_prompt=True,
+                )
+            except Exception as exc:
+                logger.debug("Auto prompt template failed, using manual format: %s", exc)
+
+        prefix = f"<|system|>\n{system_prompt}\n" if system_prompt else ""
+        return f"{prefix}<|user|>\n{user_input}\n<|assistant|>\n"
+
+    def _format_pair(self, pair: Dict[str, Any]) -> str:
+        """Format an SFT pair as a chat-style training string."""
+        system_prompt = str(pair.get("system") or "").strip()
+        user_input = pair.get("input", "")
+        assistant_output = pair.get("output", "")
+        messages: List[Dict[str, str]] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.extend(
+            [
+                {"role": "user", "content": user_input},
+                {"role": "assistant", "content": assistant_output},
+            ]
+        )
+
+        if self.tokenizer is not None and hasattr(
+            self.tokenizer, "apply_chat_template"
+        ):
+            try:
                 return self.tokenizer.apply_chat_template(
                     messages, tokenize=False, add_generation_prompt=False
                 )
@@ -357,12 +409,28 @@ class LoRATrainer:
         eos = ""
         if self.tokenizer is not None:
             eos = getattr(self.tokenizer, "eos_token", "") or ""
-        return f"<|user|>\n{user_input}\n<|assistant|>\n{assistant_output}{eos}"
+        prefix = f"<|system|>\n{system_prompt}\n" if system_prompt else ""
+        return f"{prefix}<|user|>\n{user_input}\n<|assistant|>\n{assistant_output}{eos}"
+
+    @staticmethod
+    def _build_scheduler(optimizer: Any, total_steps: int, warmup_steps: int) -> Any:
+        """Cosine learning-rate schedule with linear warmup."""
+
+        def lr_lambda(step: int) -> float:
+            if total_steps <= 1:
+                return 1.0
+            if warmup_steps > 0 and step < warmup_steps:
+                return max(0.1, float(step + 1) / float(warmup_steps))
+            progress = float(step - warmup_steps) / float(max(1, total_steps - warmup_steps))
+            return max(0.05, 0.5 * (1.0 + math.cos(math.pi * min(1.0, progress))))
+
+        return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
     def _train_epoch(
         self,
         dataset: List[Dict[str, Any]],
         optimizer: Any,
+        scheduler: Any = None,
     ) -> float:
         """Train one epoch over the dataset.  Returns average loss."""
         total_loss = 0.0
@@ -370,7 +438,7 @@ class LoRATrainer:
 
         for i in range(0, len(dataset), self.config.batch_size):
             batch_items = dataset[i : i + self.config.batch_size]
-            loss = self._train_step(batch_items, optimizer)
+            loss = self._train_step(batch_items, optimizer, scheduler=scheduler)
             total_loss += loss
             num_batches += 1
 
@@ -380,6 +448,7 @@ class LoRATrainer:
         self,
         batch_items: List[Dict[str, Any]],
         optimizer: Any,
+        scheduler: Any = None,
     ) -> float:
         """Execute a single training step on a micro-batch."""
         input_ids = torch.stack([item["input_ids"] for item in batch_items]).to(
@@ -389,10 +458,16 @@ class LoRATrainer:
             [item["attention_mask"] for item in batch_items]
         ).to(self.device)
 
-        # Exclude padding positions from the loss (-100 is the
-        # cross-entropy ignore_index; pad_token == eos_token here).
+        # Exclude padding and user-prompt tokens from the loss (-100 is the
+        # cross-entropy ignore_index) so gradients focus on assistant replies.
         labels = input_ids.clone()
         labels[attention_mask == 0] = -100
+        for idx, item in enumerate(batch_items):
+            prompt_len = int(item.get("prompt_len", 0) or 0)
+            if prompt_len > 0:
+                real_tokens = int(attention_mask[idx].sum().item())
+                if prompt_len < real_tokens:
+                    labels[idx, :prompt_len] = -100
 
         outputs = self.model(
             input_ids=input_ids,
@@ -407,6 +482,8 @@ class LoRATrainer:
             self.model.parameters(), self.config.max_grad_norm
         )
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
 
         return loss.item()
 

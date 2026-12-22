@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type P
 import { createPortal } from 'react-dom';
 
 // Vision mode: the webcam fills the HUD like a camera viewfinder. Asking a question
-// sends that moment's frame (never a video, never saved). While Ultron drives the PC
+// sends that moment's frame (never a video, never saved). While Soul drives the PC
 // the camera floats in a small always-on-top window (Document Picture-in-Picture,
 // like Teams), or inside the HUD where that API is missing.
 //
 // On the video, only what helps: Lens-style brackets around the object you hold up,
 // your fingertips, and a hold-to-confirm ring for the two gestures. Hand tracking and
-// object detection run in a sandboxed frame (MediaPipe), never with Ultron's API.
+// object detection run in a sandboxed frame (MediaPipe), never with Soul's API.
 
 type Pt = [number, number];
 type Hand = { pts: Pt[]; gesture: string; score: number };
@@ -37,6 +37,27 @@ const isHands = (a: unknown): a is Hand[] =>
 const isObjs = (a: unknown): a is Obj[] =>
   Array.isArray(a) && a.every((o) => o && typeof o.label === 'string' && typeof o.score === 'number' && Array.isArray(o.box) && o.box.length === 4 && o.box.every((v: unknown) => typeof v === 'number'));
 
+export function projectX(x: number, cw: number, ox: number, videoWidth: number, scale: number, mirrored: boolean): number {
+  const px = ox + x * videoWidth * scale;
+  return mirrored ? cw - px : px;
+}
+
+export function projectBox(
+  box: [number, number, number, number],
+  cw: number,
+  ox: number,
+  oy: number,
+  videoWidth: number,
+  videoHeight: number,
+  scale: number,
+  mirrored: boolean,
+): [number, number, number, number] {
+  const [bx, by, bw, bh] = box;
+  const xa = projectX(bx, cw, ox, videoWidth, scale, mirrored);
+  const xb = projectX(bx + bw, cw, ox, videoWidth, scale, mirrored);
+  return [Math.min(xa, xb), oy + by * videoHeight * scale, Math.max(xa, xb), oy + (by + bh) * videoHeight * scale];
+}
+
 export function VisionMode({
   onExit,
   onGesture,
@@ -48,7 +69,7 @@ export function VisionMode({
   onGesture: (g: VisionGesture) => void;
   onFloat: (f: Float) => void;
   miniRef: MutableRefObject<(() => void) | null>;
-  /** Ultron is thinking or speaking: the open palm stops it. */
+  /** Soul is thinking or speaking: the open palm stops it. */
   busy: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -60,11 +81,18 @@ export function VisionMode({
   const [pip, setPip] = useState<Window | null>(null);
   const [track, setTrack] = useState(true);
   const [trackState, setTrackState] = useState<'loading' | 'on' | 'failed'>('loading');
+  const [mirrored, setMirrored] = useState(true);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(undefined);
+  const [activeDeviceId, setActiveDeviceId] = useState<string | undefined>(undefined);
+  const [flashCapture, setFlashCapture] = useState(false);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const gestureRef = useRef(onGesture);
   gestureRef.current = onGesture;
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  const mirroredRef = useRef(mirrored);
+  mirroredRef.current = mirrored;
 
   const setFloat = useCallback(
     (f: Float) => {
@@ -78,18 +106,37 @@ export function VisionMode({
   useEffect(() => {
     let mine: MediaStream | null = null;
     let dead = false;
+    setError('');
+    const videoConstraint: MediaTrackConstraints = selectedDeviceId
+      ? { deviceId: { exact: selectedDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      : { width: { ideal: 1280 }, height: { ideal: 720 } };
     navigator.mediaDevices
-      .getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
-      .then((s) => {
-        if (dead) s.getTracks().forEach((t) => t.stop());
-        else setStream((mine = s));
+      .getUserMedia({ video: videoConstraint, audio: false })
+      .then(async (s) => {
+        if (dead) {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        setStream((mine = s));
+        const usedId = s.getVideoTracks?.()[0]?.getSettings?.().deviceId;
+        if (usedId) setActiveDeviceId(usedId);
+        try {
+          const all = await navigator.mediaDevices.enumerateDevices?.();
+          if (!dead && all) {
+            setCameras(all.filter((d) => d.kind === 'videoinput'));
+          }
+        } catch {
+          /* ignore device enumeration failures */
+        }
       })
       .catch((e: Error) => setError(`Camera unavailable: ${e.message}`));
     return () => {
       dead = true;
       mine?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [selectedDeviceId]);
+
+  const activeCamIdx = Math.max(0, cameras.findIndex((c) => c.deviceId === (selectedDeviceId ?? activeDeviceId)));
 
   const attach = useCallback(
     (v: HTMLVideoElement | null) => {
@@ -102,20 +149,38 @@ export function VisionMode({
   );
 
   useEffect(() => {
+    let timer = 0;
     visionFrame.grab = () => {
       const v = videoRef.current;
       if (!v?.videoWidth) return null;
-      const w = Math.min(960, v.videoWidth);
+      const w = Math.min(768, v.videoWidth);
       const c = document.createElement('canvas');
       c.width = w;
       c.height = Math.round((v.videoHeight * w) / v.videoWidth);
       c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
+      setFlashCapture(true);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setFlashCapture(false), 260);
       return c.toDataURL('image/jpeg', 0.8); // unmirrored, so text on labels reads right
     };
     return () => {
+      clearTimeout(timer);
       visionFrame.grab = () => null;
     };
   }, []);
+
+  useEffect(() => {
+    if (float !== 'none' || !stream) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || busyRef.current) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      e.preventDefault();
+      gestureRef.current('ask');
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [float, stream]);
 
   // ---------------------------------------------------------------- floating mini
   const mini = useCallback(async () => {
@@ -130,7 +195,7 @@ export function VisionMode({
         const st = w.document.createElement('style');
         st.textContent = PIP_CSS;
         w.document.head.append(st);
-        w.document.title = 'Ultron vision';
+        w.document.title = 'Soul vision';
         w.addEventListener('pagehide', () => {
           setPip(null);
           setFloat('none');
@@ -272,11 +337,12 @@ export function VisionMode({
       if (!g) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, cw, ch);
-      // The video is object-fit: cover and mirrored (selfie view): map points the same way.
+      // The video is object-fit: cover and optionally mirrored (selfie view): map points the same way.
       const k = Math.max(cw / v.videoWidth, ch / v.videoHeight);
       const ox = (cw - v.videoWidth * k) / 2;
       const oy = (ch - v.videoHeight * k) / 2;
-      const X = (x: number) => cw - (ox + x * v.videoWidth * k);
+      const isMirrored = mirroredRef.current;
+      const X = (x: number) => projectX(x, cw, ox, v.videoWidth, k, isMirrored);
       const Y = (y: number) => oy + y * v.videoHeight * k;
       const now = performance.now();
       const fresh = now - seenAt < 400;
@@ -284,8 +350,7 @@ export function VisionMode({
 
       // Object: Lens-style corner brackets and a label.
       if (obj && fresh) {
-        const [bx, by, bw, bh] = obj.box;
-        const [x1, y1, x2, y2] = ease('obj', [X(bx + bw), Y(by), X(bx), Y(by + bh)], 0.3);
+        const [x1, y1, x2, y2] = ease('obj', projectBox(obj.box, cw, ox, oy, v.videoWidth, v.videoHeight, k, isMirrored), 0.3);
         const L = Math.min(26, (x2 - x1) / 4, (y2 - y1) / 4);
         g.save();
         g.strokeStyle = '#fff';
@@ -363,13 +428,19 @@ export function VisionMode({
     };
   }, [track, stream]);
 
-  const trackLabel = !track ? 'Gestures off' : trackState === 'on' ? 'Gestures on' : trackState === 'failed' ? 'Gestures failed' : 'Gestures loading…';
+  const trackLabel = !track
+    ? 'Gestures off'
+    : trackState === 'on'
+      ? 'Gestures on'
+      : trackState === 'failed'
+        ? 'Offline gestures (tap Ask)'
+        : 'Gestures loading…';
 
   return (
     <>
       <style>{CSS}</style>
       <div
-        className={`jv-vis jv-vis-${float}`}
+        className={`jv-vis jv-vis-${float} ${flashCapture ? 'jv-vis-snap' : ''} ${mirrored ? '' : 'jv-vis-raw'}`}
         style={float === 'page' ? { left: pos.x, top: pos.y } : undefined}
         onPointerDown={drag}
         role="region"
@@ -385,23 +456,53 @@ export function VisionMode({
           playsInline
         />
         <canvas ref={canvasRef} className="jv-vis-marks" aria-hidden />
-        <div className="jv-vis-badge">
-          <span /> VISION · {stream ? 'camera on' : error ? 'no camera' : 'starting camera'}
-        </div>
-        <div className="jv-vis-bar">
-          {float === 'none' ? (
-            <button onClick={() => void mini()} title="Float the camera over other apps while Ultron works">
-              ⧉ Mini
+        <div className="jv-vis-hud">
+          <div className="jv-vis-badge">
+            <span /> VISION · {flashCapture ? 'captured frame' : stream ? 'camera on' : error ? 'no camera' : 'starting camera'}
+          </div>
+          <div className="jv-vis-bar">
+            <button
+              onClick={() => onGesture('ask')}
+              disabled={!stream || busy}
+              title="Snap a frame (or press Space) and ask Soul what it sees"
+            >
+              👁 Ask: What is this?
             </button>
-          ) : (
-            <button onClick={full}>⤢ Full screen</button>
-          )}
-          {float === 'none' && (
-            <button onClick={() => setTrack((t) => !t)} aria-pressed={track} title="Hand gestures and object labels">
-              {trackLabel}
-            </button>
-          )}
-          <button onClick={onExit}>✕ Exit vision</button>
+            {float === 'none' ? (
+              <button onClick={() => void mini()} title="Float the camera over other apps while Soul works">
+                ⧉ Mini
+              </button>
+            ) : (
+              <button onClick={full}>⤢ Full screen</button>
+            )}
+            {float === 'none' && (
+              <button
+                onClick={() => setMirrored((m) => !m)}
+                aria-pressed={!mirrored}
+                title="Flip viewfinder mirror horizontally (captured frames stay unmirrored)"
+              >
+                {mirrored ? '⇄ Mirror on' : '⇄ Unmirrored'}
+              </button>
+            )}
+            {float === 'none' && cameras.length > 1 && (
+              <button
+                onClick={() => setSelectedDeviceId(cameras[(activeCamIdx + 1) % cameras.length].deviceId)}
+                title="Switch to the next camera"
+              >
+                ↻ Camera {activeCamIdx + 1}/{cameras.length}
+              </button>
+            )}
+            {float === 'none' && (
+              <button
+                onClick={() => setTrack((t) => !t)}
+                aria-pressed={track}
+                title="Hand gestures and object labels (offline fallback keeps the Ask button working)"
+              >
+                {trackLabel}
+              </button>
+            )}
+            <button onClick={onExit}>✕ Exit vision</button>
+          </div>
         </div>
         {float === 'none' && track && trackState === 'on' && (
           <div className="jv-vis-help" aria-hidden>
@@ -414,10 +515,10 @@ export function VisionMode({
       {track && <iframe ref={frameRef} src="/vision-tracker/index.html" sandbox="allow-scripts" title="Vision tracker" hidden />}
       {pip &&
         createPortal(
-          <div className="pip">
+          <div className={`pip ${mirrored ? '' : 'pip-raw'}`}>
             <video ref={attach} autoPlay muted playsInline />
             <div className="pip-badge">
-              <span /> ULTRON · VISION
+              <span /> SOUL · VISION
             </div>
             <div className="pip-bar">
               <button onClick={full}>⤢ Back</button>
@@ -449,6 +550,7 @@ function chip(g: CanvasRenderingContext2D, text: string, x: number, y: number, a
 const CSS = `
 .jv-vis{position:fixed;inset:0;z-index:0;background:#000;overflow:hidden}
 .jv-vis video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.jv-vis-raw video{transform:none}
 .jv-vis-marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .jv-vis::after{content:"";position:absolute;inset:0;pointer-events:none;transition:box-shadow .4s;
   background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.45))}
@@ -457,28 +559,31 @@ const CSS = `
 .jv-speaking .jv-vis::after{animation:jvVisSpeak .9s ease-in-out infinite}
 @keyframes jvVisThink{50%{box-shadow:inset 0 0 0 3px var(--acc),inset 0 0 110px rgba(255,42,42,.45)}}
 @keyframes jvVisSpeak{0%,100%{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 60px rgba(255,42,42,.3)}50%{box-shadow:inset 0 0 0 4px var(--acc),inset 0 0 120px rgba(255,42,42,.5)}}
-.jv-vis-badge{position:absolute;left:50%;top:78px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;
+.jv-vis-snap::after{box-shadow:inset 0 0 0 4px #fff,inset 0 0 80px rgba(255,255,255,.45)}
+.jv-vis-hud{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:94vw}
+.jv-vis-badge{display:flex;align-items:center;gap:8px;
   padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 11px/1 system-ui;letter-spacing:.14em}
 .jv-vis-badge span{width:8px;height:8px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 10px #ff2a2a;animation:jvVisBlink 1.4s infinite}
 @keyframes jvVisBlink{50%{opacity:.35}}
-.jv-vis-bar{position:absolute;left:50%;top:112px;transform:translateX(-50%);z-index:3;display:flex;gap:8px}
+.jv-vis-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .jv-vis-bar button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(10,10,14,.7);
   color:#fff;font:600 13px system-ui;cursor:pointer;backdrop-filter:blur(6px)}
-.jv-vis-bar button:hover{border-color:var(--acc,#ff2a2a)}
+.jv-vis-bar button:disabled{opacity:.45;cursor:not-allowed}
+.jv-vis-bar button:hover:not(:disabled){border-color:var(--acc,#ff2a2a)}
 .jv-vis-help{position:absolute;left:24px;bottom:24px;z-index:3;display:flex;flex-direction:column;gap:6px;animation:jvVisFade 10s forwards}
 .jv-vis-help span{padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font:500 12px system-ui;width:max-content}
 @keyframes jvVisFade{0%,80%{opacity:1}100%{opacity:0}}
 .jv-vis-err{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;color:#fff;background:rgba(0,0,0,.7);padding:14px 18px;border-radius:12px}
 .jv-vis-pip{visibility:hidden}
 .jv-vis-app::after{display:none}
-.jv-vis-app .jv-vis-badge{top:8px;font-size:9px}
-.jv-vis-app .jv-vis-bar{top:auto;bottom:8px}
+.jv-vis-app .jv-vis-hud{top:8px;bottom:8px;justify-content:space-between}
+.jv-vis-app .jv-vis-badge{font-size:9px}
 .jv-vis-app .jv-vis-bar button{padding:5px 10px;font-size:11px}
 .jv-vis-page{inset:auto;width:320px;height:200px;z-index:50;border-radius:14px;border:1px solid var(--acc,#ff2a2a);
   box-shadow:0 10px 40px rgba(0,0,0,.6);cursor:grab;touch-action:none}
 .jv-vis-page::after{display:none}
-.jv-vis-page .jv-vis-badge{top:8px;font-size:9px}
-.jv-vis-page .jv-vis-bar{top:auto;bottom:8px}
+.jv-vis-page .jv-vis-hud{top:8px;bottom:8px;justify-content:space-between}
+.jv-vis-page .jv-vis-badge{font-size:9px}
 .jv-vis-page .jv-vis-bar button{padding:5px 10px;font-size:11px}
 `;
 
@@ -486,6 +591,7 @@ const PIP_CSS = `
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,sans-serif}
 .pip,.pip video{position:absolute;inset:0;width:100%;height:100%}
 .pip video{object-fit:cover;transform:scaleX(-1)}
+.pip-raw video{transform:none}
 .pip-badge{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;
   background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;letter-spacing:.12em}
 .pip-badge span{width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px #ff2a2a}

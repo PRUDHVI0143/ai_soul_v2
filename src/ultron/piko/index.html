@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piko • Panda companion</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-content:center;text-align:center;min-height:100dvh;background:radial-gradient(circle,#fffef7,#e1f6e9);color:#192522;font:16px system-ui}h1{font-size:36px;letter-spacing:-2px;margin:0}p{margin:8px 0;color:#456159}canvas{display:block;width:min(88vw,46vh,420px);margin:auto;cursor:pointer;touch-action:none}nav{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;padding:12px}button{border:0;border-radius:25px;background:#ffffffb0;padding:11px 16px;color:inherit;font:600 14px system-ui;cursor:pointer}button:hover{background:white}button.active{color:white;background:#183d34}.desk,.desk body{display:block;min-height:0;background:transparent;overflow:hidden}.desk canvas{width:100vw;height:100vh;cursor:grab}.desk section,.desk header,.desk nav{display:none}
+section{max-width:680px;margin:auto}#moves button{background:#cdeee0}#moves button.active{background:#183d34}label{font-size:14px}nav{padding:7px}button{padding:10px 13px}#moves{margin-bottom:12px}
+</style>
+<header><h1 id="name">Meet Piko</h1><p id="sub">Move your mouse or tap the panda.</p></header>
+<canvas width="960" height="960" aria-label="Soul animated desktop companion" tabindex="0"></canvas>
+<section><nav id="chars"></nav><nav id="states"></nav><nav id="moves"></nav><label><input id="auto" type="checkbox" checked> Play after 15 seconds without mouse movement</label></section>
+<script src="panda.js"></script><script src="reaper.js"></script><script src="shiba.js"></script><script src="kitten.js"></script>
+<script>
+const CHARS={
+ piko:{name:'Piko',sub:'Move your mouse or tap the panda.',title:'Piko • Panda companion',bg:'radial-gradient(circle,#fffef7,#e1f6e9)',lx:.5,ly:.36,ctor:()=>window.Panda},
+ miso:{name:'Miso',sub:'Move your mouse or tap the reaper.',title:'Miso • Reaper companion',bg:'radial-gradient(circle,#dcfff5,#7cccb7)',lx:.43,ly:.42,ctor:()=>window.Reaper},
+ mochi:{name:'Mochi',sub:'Move your mouse or tap the shiba.',title:'Mochi • Shiba companion',bg:'radial-gradient(circle,#fffaf4,#ffdbca)',lx:.4,ly:.3,ctor:()=>window.Shiba},
+ kiki:{name:'Kiki',sub:'Move your mouse or tap the kitten.',title:'Kiki • Kitten companion',bg:'radial-gradient(circle,#fffefe,#ffe1e8)',lx:.5,ly:.5,ctor:()=>window.Kitten}
+}
+const el=document.querySelector('canvas'),host=window.pikoHost
+let charId='piko',mode='idle',auto=true,p=null
+function useCharacter(nextId){
+ const id=CHARS[nextId]?nextId:'piko',meta=CHARS[id]
+ if(p&&charId===id)return p
+ if(p)p.stop()
+ charId=id
+ p=new (meta.ctor())(el)
+ p.auto=auto
+ p.setState(mode)
+ window.piko=p
+ document.title=meta.title
+ return p
+}
+useCharacter('piko')
+if(host){
+ document.documentElement.className='desk'
+ host.receive((event,a,b)=>{if(event==='play')p.play(a);if(event==='auto'){auto=a;p.auto=a;p.wake()}if(event==='look')p.look(a,b);if(event==='mode'){mode=a;p.setState(a)}if(event==='tap')p.tap();if(event==='character')useCharacter(a)})
+ el.onpointerdown=e=>{if(e.button===0){el.setPointerCapture(e.pointerId);host.down()}}
+ el.onlostpointercapture=()=>host.up()
+ el.oncontextmenu=()=>host.menu()
+}else{
+ const movesEl=document.querySelector('#moves'),statesEl=document.querySelector('#states'),charsEl=document.querySelector('#chars')
+ function syncPreview(){
+  const meta=CHARS[charId]
+  document.body.style.background=meta.bg
+  document.querySelector('#name').textContent='Meet '+meta.name
+  document.querySelector('#sub').textContent=meta.sub
+  movesEl.replaceChildren()
+  for(const move of p.moves){
+   const btn=document.createElement('button');btn.textContent=move;btn.onclick=()=>p.play(move)
+   movesEl.append(btn)
+  }
+ }
+ for(const [id,meta] of Object.entries(CHARS)){
+  const btn=document.createElement('button');btn.dataset.char=id;btn.textContent=meta.name
+  btn.onclick=()=>{useCharacter(id);syncPreview()}
+  charsEl.append(btn)
+ }
+ window.onpointermove=e=>{const r=el.getBoundingClientRect(),m=CHARS[charId];p.look(e.clientX-r.x-r.width*m.lx,e.clientY-r.y-r.height*m.ly)}
+ el.onclick=()=>p.tap()
+ window.onkeydown=()=>p.wake()
+ document.querySelector('#auto').onchange=e=>{auto=e.target.checked;p.auto=auto;p.wake()}
+ for(let m of ['Idle','Listening','Thinking','Speaking','Sleeping']){
+  let btn=document.createElement('button');btn.textContent=m
+  btn.onclick=()=>{mode=m.toLowerCase();p.setState(mode)}
+  statesEl.append(btn)
+ }
+ setInterval(()=>{
+  charsEl.querySelectorAll('button').forEach(btn=>btn.classList.toggle('active',btn.dataset.char===charId))
+  document.querySelectorAll('#states button,#moves button').forEach(btn=>btn.classList.toggle('active',btn.textContent.toLowerCase()===(p.action||p.mode).toLowerCase()))
+ },100)
+ syncPreview()
+}
+el.onkeydown=e=>{if(e.key==='Enter')p.tap()}
+</script>

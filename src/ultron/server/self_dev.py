@@ -49,14 +49,14 @@ TOOLS = [
         "function": {
             "name": "self_dev",
             "description": (
-                "Change Ultron's own code (experimental). action=start with the "
-                "feature the user wants in Ultron itself: plans it, reads it out. "
+                "Change Soul's own code (experimental). action=start with the "
+                "feature the user wants in Soul itself: plans it, reads it out. "
                 "action=go only when the user just approved that plan. action=status "
                 "for progress of coding or self test, action=stop to cancel, "
                 "action=test "
                 "to run my regression checks on myself, action=report opens the last "
                 "self-test report, action=list says what the self test checks, "
-                "action=syscheck scores the PC and Ultron's health, "
+                "action=syscheck scores the PC and Soul's health, "
                 "action=apply merges a "
                 "finished change into the running code (only when the user says apply)."
             ),
@@ -116,8 +116,15 @@ def _load() -> None:
         saved = json.loads(_SAVED.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
-    if saved.get("state") in ("awaiting_go", "done", "failed", "applied"):
-        _job.update(saved, dir=Path(saved["dir"]))  # mid-run jobs died with the restart
+    if not isinstance(saved, dict):
+        return
+    raw_dir = saved.get("dir")
+    if (
+        saved.get("state") in ("awaiting_go", "done", "failed", "applied")
+        and isinstance(raw_dir, str)
+        and raw_dir
+    ):
+        _job.update(saved, dir=Path(raw_dir))  # mid-run jobs died with the restart
 
 
 def _say(text: str) -> None:
@@ -240,7 +247,7 @@ def _checks(wt: Path) -> tuple[bool, list[str]]:
 
 def _plan() -> None:
     _job["plan"] = _claude(
-        "Plan this change to Ultron (this repository), do not edit anything: "
+        "Plan this change to Soul (this repository), do not edit anything: "
         f"{_job['request']}\n\nRead the relevant code first. Reply with at most 6 "
         "short plain-English steps naming the files, then one line with the main risk. "
         "No code blocks: this is read aloud.",
@@ -261,7 +268,7 @@ def _review(wt: Path) -> str:
     _git("add", "-N", ".", cwd=wt)  # new files show up in the diff
     diff = _git("diff", cwd=wt)[:30000]
     return _claude(
-        f"Review this change to Ultron. The request was: {_job['request']}\n\n"
+        f"Review this change to Soul. The request was: {_job['request']}\n\n"
         "Check it for bugs, security problems (AGENTS.md) and over-engineering "
         "(ponytail-review). Read the code around it if you need to. Reply with "
         "APPROVE on the first line if it is ready, otherwise CHANGES on the first "
@@ -284,7 +291,7 @@ def _build() -> None:
             f"{task}\n\nAdd or update one small test as tests/test_<name>.py. Run "
             f"it with: {py_exe} -m pytest -q -p no:cacheprovider <test file> "
             "(PYTHONPATH already points here; never edit sys.path). Run only that "
-            "test file, never the whole suite: Ultron runs the rest of the checks "
+            "test file, never the whole suite: Soul runs the rest of the checks "
             "itself. Finish with a 3-line summary.",
             CODER,
             tools="Read,Edit,Write,Grep,Glob,Bash",

@@ -247,8 +247,8 @@ def create_app(
     )
 
     app = FastAPI(
-        title="Ultron API",
-        description="OpenAI-compatible API server for Ultron",
+        title="Soul API",
+        description="OpenAI-compatible API server for Soul",
         version="0.1.0",
     )
 

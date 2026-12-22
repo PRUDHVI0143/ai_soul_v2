@@ -103,6 +103,14 @@ research_mining_*
 .python-version
 src/ultron/channels/whatsapp_baileys_bridge/node_modules/
 src/ultron/agents/claude_code_runner/node_modules/
+src/ultron/piko/node_modules/
+src/ultron/piko/state.txt
+src/ultron/piko/tap.txt
+src/ultron/piko/char.txt
+src/ultron/piko/character.txt
+src/ultron/piko/open.txt
+src/ultron/piko/hide.txt
+src/ultron/piko/piko.json
 
 # SQLite in-memory artifacts
 :memory:

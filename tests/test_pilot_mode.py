@@ -192,3 +192,41 @@ def test_open_app_understands_edge_browser(monkeypatch):
         "open_app", {"name": "the Edge browser"}, "open the edge browser"
     )
     assert asked == ["edge"] and out == "Opened the Edge browser."
+
+
+def test_parse_supports_numbered_lines_and_unquoted_type():
+    assert p.parse("1. click #5") == (
+        "click",
+        {"id": 5, "name": "", "double": False, "right": False},
+    )
+    assert p.parse("- type #3 hello world") == ("type", {"text": "hello world", "id": 3})
+    assert p.parse("type 12+30=") == ("type", {"text": "12+30=", "id": None})
+
+
+def test_known_site_names_route_to_open_website(monkeypatch):
+    calls, run_tool = _setup(monkeypatch, ['open "youtube"\n', 'done "Opened YouTube."'])
+    said = list(p.run("t", "open youtube and play a video", run_tool))
+    assert ("open_website", {"url_or_search": "youtube.com"}) in calls
+    assert said == ["Opened YouTube."]
+
+
+def test_pilot_stops_on_repeated_no_change_clicks(monkeypatch):
+    from ultron.server import ultron_brain
+
+    calls, run_tool = _setup(
+        monkeypatch,
+        ['click "Submit"\n', 'click "Submit"\n', 'click "Submit"\n'],
+        {"desktop_click": f"Clicked Submit; {ultron_brain._NO_CHANGE}"},
+    )
+    said = list(p.run("t", "submit the form", run_tool))
+    assert "Nothing changed" in said[-1]
+    assert sum(1 for n, _ in calls if n == "desktop_click") == 1
+
+
+def test_pilot_voice_toggles_include_enable_disable(monkeypatch):
+    from ultron.server import ultron_brain as b
+
+    monkeypatch.setattr(b, "desktop_control_enabled", lambda: True)
+    assert "on" in b._instant("t", "enable pilot mode").lower()
+    assert "off" in b._instant("t", "disable pilot mode").lower()
+

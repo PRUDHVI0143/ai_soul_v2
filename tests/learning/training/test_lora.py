@@ -199,3 +199,34 @@ class TestLoRATrainStepMasking:
         assert (labels[mask == 0] == -100).all()  # padded -> ignored by loss
         assert (labels[mask == 1] == ids[mask == 1]).all()  # real -> unchanged
         assert (ids[mask == 0] != -100).all()  # input_ids not mutated in place
+
+    def test_train_step_masks_prompt_and_padding_in_labels(self) -> None:
+        import torch
+
+        trainer = LoRATrainer.__new__(LoRATrainer)
+        trainer.device = "cpu"
+        captured: dict = {}
+
+        class _StopForward(Exception):
+            pass
+
+        def _capture_model(*, input_ids, attention_mask, labels):
+            captured["labels"] = labels
+            raise _StopForward
+
+        trainer.model = _capture_model
+
+        batch_items = [
+            {
+                "input_ids": torch.tensor([11, 12, 13, 14, 0]),
+                "attention_mask": torch.tensor([1, 1, 1, 1, 0]),
+                "prompt_len": 2,
+            },
+        ]
+        with pytest.raises(_StopForward):
+            trainer._train_step(batch_items, optimizer=MagicMock())
+
+        labels = captured["labels"]
+        assert (labels[0, :2] == -100).all()  # prompt masked
+        assert labels[0, 2].item() == 13 and labels[0, 3].item() == 14  # reply kept
+        assert labels[0, 4].item() == -100  # padding masked

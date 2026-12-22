@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any, Sequence
 
 import httpx
@@ -41,12 +42,12 @@ _LOCAL_HF_ORGS = (
 )
 
 
-def _load_keys() -> dict[str, str]:
-    """Read available cloud keys every call so live updates are picked up."""
+def _parse_env_file(path: Path | None = None) -> dict[str, str]:
+    """Parse KEY=VALUE entries from *path*."""
+    target = path or _CLOUD_ENV_FILE
     keys: dict[str, str] = {}
-    # File first, then fall back to process environment
-    if _CLOUD_ENV_FILE.exists():
-        for raw in _CLOUD_ENV_FILE.read_text(encoding="utf-8").splitlines():
+    if target.exists():
+        for raw in target.read_text(encoding="utf-8").splitlines():
             line = raw.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
@@ -57,6 +58,32 @@ def _load_keys() -> dict[str, str]:
                     if len(val) >= 2:
                         val = val[1:-1]
                 keys[k.strip()] = val
+    return keys
+
+
+_ENV_BASELINE: dict[str, str] | None = _parse_env_file()
+
+
+def env_or_cloud_file(name: str, *, path: Path | None = None) -> str:
+    """Read *name* from ``os.environ``, hot-reloading updates written to ``cloud-keys.env``."""
+    global _ENV_BASELINE
+    file_vals = _parse_env_file(path or _CLOUD_ENV_FILE)
+    if _ENV_BASELINE is None:
+        _ENV_BASELINE = dict(file_vals)
+    else:
+        for k, v in file_vals.items():
+            if v != _ENV_BASELINE.get(k):
+                if v:
+                    os.environ[k] = v
+                else:
+                    os.environ.pop(k, None)
+        _ENV_BASELINE = dict(file_vals)
+    return os.environ.get(name, "").strip()
+
+
+def _load_keys() -> dict[str, str]:
+    """Read available cloud keys every call so live updates are picked up."""
+    keys = _parse_env_file()
     # Process env can override (e.g. during testing)
     for name in (
         "OPENAI_API_KEY",

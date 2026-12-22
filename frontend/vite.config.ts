@@ -25,8 +25,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Ultron',
-        short_name: 'Ultron',
+        name: 'Soul',
+        short_name: 'Soul',
         description: 'On-device AI assistant',
         theme_color: '#161618',
         background_color: '#161618',
