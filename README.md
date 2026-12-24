@@ -102,6 +102,10 @@ Pilot looks at up to 8 screens per request. For a long job it stops and asks; sa
 
 Soul AI includes **Piko** (`src/ultron/piko/`), an always-on-top transparent Electron desktop companion that tracks your cursor, reacts in real time to Soul's voice states (`idle`, `listening`, `thinking`, `speaking`, `sleeping`), and plays 6-second idle activities after 15 seconds when your pointer rests.
 
+| **Piko** · Panda | **Miso** · Reaper | **Mochi** · Shiba | **Kiki** · Kitten |
+| :---: | :---: | :---: | :---: |
+| <img src="assets/companions/piko.png" alt="Piko Panda companion" width="140"> | <img src="assets/companions/miso.png" alt="Miso Reaper companion" width="140"> | <img src="assets/companions/mochi.png" alt="Mochi Shiba companion" width="140"> | <img src="assets/companions/kiki.png" alt="Kiki Kitten companion" width="140"> |
+
 | Companion | Character | Signature Moves |
 |---|---|---|
 | **Piko** | Panda | Dance, Bounce, Peekaboo, Jumping jacks, Butterfly, Nap |

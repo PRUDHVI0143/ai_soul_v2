@@ -24,21 +24,25 @@ const COMPANIONS = [
   {
     name: 'Piko',
     role: 'Panda companion',
+    image: '/companions/piko.png',
     moves: 'Dance, Bounce, Peekaboo, Jumping jacks, Butterfly, Nap',
   },
   {
     name: 'Miso',
     role: 'Reaper companion',
+    image: '/companions/miso.png',
     moves: 'Dance, Magic orb, Peekaboo, Swoop, Butterfly, Nap',
   },
   {
     name: 'Mochi',
     role: 'Shiba companion',
+    image: '/companions/mochi.png',
     moves: 'Dance, Ball, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch',
   },
   {
     name: 'Kiki',
     role: 'Kitten companion',
+    image: '/companions/kiki.png',
     moves: 'Dance, Yarn, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch',
   },
 ];
@@ -332,23 +336,31 @@ export function AboutPage() {
             {COMPANIONS.map((c) => (
               <div
                 key={c.name}
-                className="rounded-lg p-3.5"
+                className="rounded-lg p-3.5 flex items-center gap-3.5"
                 style={{
                   background: 'var(--color-bg-secondary)',
                   border: '1px solid var(--color-border)',
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
-                    {c.name}
-                  </span>
-                  <span className="text-xs" style={{ color: 'var(--color-accent)' }}>
-                    {c.role}
-                  </span>
+                <img
+                  src={c.image}
+                  alt={`${c.name} — ${c.role}`}
+                  className="w-14 h-14 rounded-xl object-cover shrink-0"
+                  style={{ border: '1px solid var(--color-border)' }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+                      {c.name}
+                    </span>
+                    <span className="text-xs shrink-0" style={{ color: 'var(--color-accent)' }}>
+                      {c.role}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--color-text-tertiary)' }}>
+                    Moves: {c.moves}
+                  </p>
                 </div>
-                <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--color-text-tertiary)' }}>
-                  Moves: {c.moves}
-                </p>
               </div>
             ))}
           </div>

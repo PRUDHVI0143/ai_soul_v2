@@ -31,6 +31,10 @@ describe('AboutPage', () => {
     expect(html).toContain('Miso');
     expect(html).toContain('Mochi');
     expect(html).toContain('Kiki');
+    expect(html).toContain('/companions/piko.png');
+    expect(html).toContain('/companions/miso.png');
+    expect(html).toContain('/companions/mochi.png');
+    expect(html).toContain('/companions/kiki.png');
     expect(html).toContain('How to display Piko on screen');
     expect(html).toContain('Start Soul.cmd');
     expect(html).toContain('soul companion piko');
