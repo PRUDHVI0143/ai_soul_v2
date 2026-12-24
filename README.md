@@ -117,6 +117,22 @@ Pilot looks at up to 8 screens per request. For a long job it stops and asks; sa
 
 ---
 
+## Desktop Companions (Piko & Friends)
+
+Soul AI includes **Piko** (`src/ultron/piko/`), an always-on-top transparent Electron desktop companion that tracks your cursor, reacts in real time to Soul's voice states (`idle`, `listening`, `thinking`, `speaking`, `sleeping`), and plays 6-second idle activities after 15 seconds when your pointer rests.
+
+| Companion | Character | Signature Moves |
+|---|---|---|
+| **Piko** | Panda | Dance, Bounce, Peekaboo, Jumping jacks, Butterfly, Nap |
+| **Miso** | Reaper | Dance, Magic orb, Peekaboo, Swoop, Butterfly, Nap |
+| **Mochi** | Shiba | Dance, Ball, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch |
+| **Kiki** | Kitten | Dance, Yarn, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch |
+
+- **Controls:** Drag to move anywhere on screen, click for a heart / open chat, or right-click to switch companions, change size (`128`, `200`, or `300` px), preview states, or toggle 15-second autoplay.
+- **Standalone / CLI:** Launch directly with `src/ultron/piko/Start.cmd` or manage via `soul` CLI (`soul companion ...` / `soul status`).
+
+---
+
 ## Privacy
 
 - Everything listens on `127.0.0.1` only. Upstream telemetry is switched off.

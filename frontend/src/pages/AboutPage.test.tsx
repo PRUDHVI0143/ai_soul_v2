@@ -26,6 +26,11 @@ describe('AboutPage', () => {
     expect(html).toContain('https://github.com/PRUDHVI0143/ai_soul_v2');
     expect(html).toContain('Vision Mode');
     expect(html).toContain('Backend PC Maintenance');
+    expect(html).toContain('Desktop Companions (Piko');
+    expect(html).toContain('Piko');
+    expect(html).toContain('Miso');
+    expect(html).toContain('Mochi');
+    expect(html).toContain('Kiki');
     expect(html).toContain('Apache License 2.0');
     expect(html).toContain('OpenUltron');
     expect(html).toContain('OpenJarvis');

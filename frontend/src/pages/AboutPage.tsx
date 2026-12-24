@@ -20,6 +20,29 @@ import { checkHealth, getBase } from '../lib/api';
 const APP_VERSION = '1.0.1';
 const REPO_URL = 'https://github.com/PRUDHVI0143/ai_soul_v2';
 
+const COMPANIONS = [
+  {
+    name: 'Piko',
+    role: 'Panda companion',
+    moves: 'Dance, Bounce, Peekaboo, Jumping jacks, Butterfly, Nap',
+  },
+  {
+    name: 'Miso',
+    role: 'Reaper companion',
+    moves: 'Dance, Magic orb, Peekaboo, Swoop, Butterfly, Nap',
+  },
+  {
+    name: 'Mochi',
+    role: 'Shiba companion',
+    moves: 'Dance, Ball, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch',
+  },
+  {
+    name: 'Kiki',
+    role: 'Kitten companion',
+    moves: 'Dance, Yarn, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch',
+  },
+];
+
 const CAPABILITIES = [
   {
     icon: AudioLines,
@@ -274,6 +297,66 @@ export function AboutPage() {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Desktop Companions (Piko & Friends) */}
+        <section
+          aria-label="Desktop companions"
+          className="rounded-xl p-5 space-y-4"
+          style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                Desktop Companions (Piko &amp; Friends)
+              </h2>
+              <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+                Always-on-top transparent Electron widgets that track your cursor, react live to Soul&apos;s
+                voice states (idle, listening, thinking, speaking, sleeping), and play idle animations after
+                15 seconds when your pointer rests.
+              </p>
+            </div>
+            <span
+              className="text-xs font-mono px-2.5 py-0.5 rounded-full"
+              style={{
+                background: 'var(--color-bg-secondary)',
+                color: 'var(--color-text-tertiary)',
+                border: '1px solid var(--color-border)',
+              }}
+            >
+              128 · 200 · 300 px
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {COMPANIONS.map((c) => (
+              <div
+                key={c.name}
+                className="rounded-lg p-3.5"
+                style={{
+                  background: 'var(--color-bg-secondary)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+                    {c.name}
+                  </span>
+                  <span className="text-xs" style={{ color: 'var(--color-accent)' }}>
+                    {c.role}
+                  </span>
+                </div>
+                <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--color-text-tertiary)' }}>
+                  Moves: {c.moves}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-tertiary)' }}>
+            Controls: drag to move, click for a heart / open chat, or right-click to switch characters,
+            resize, preview states, or toggle autoplay.
+          </p>
         </section>
 
         {/* Credits & License */}
