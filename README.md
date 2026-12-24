@@ -19,7 +19,7 @@
 [![Price](https://img.shields.io/badge/price-%240-brightgreen)](#is-it-really-free)
 [![Local-first](https://img.shields.io/badge/servers-127.0.0.1%20only-red)](#privacy)
 
-**[⚡ Quick start](#quick-start)** · [What you can say](#what-you-can-say) · [vs. Skydive](#pilot-vs-openai-skydive) · [All features](#everything-it-does) · [Privacy](#privacy)
+**[⚡ Quick start](#quick-start)** · [What you can say](#what-you-can-say) · [All features](#everything-it-does) · [Companions](#desktop-companions-piko--friends) · [Privacy](#privacy)
 
 </div>
 
@@ -60,24 +60,6 @@ You don't need a voice assistant from one project, a computer-use agent from ano
 
 ---
 
-## Pilot vs. OpenAI Skydive
-
-| | OpenAI Skydive | **Soul AI** |
-|---|---|---|
-| Price | Paid ChatGPT Pro or Business Premium plan | **Free** |
-| Runs on | macOS (Windows "soon") | **Windows 10/11** |
-| Region limits | Pro: not yet in the EEA, UK or Switzerland | **None from us** |
-| Open source | No | **Yes, Apache 2.0** |
-| Works without internet | Not stated | **Voice and Vision Mode do** (local model). Pilot needs a model to plan clicks. |
-| How it sees your screen | Live video of your whole desktop | Button and field names as text, plus one picture of a window only when an icon has no name |
-| Asks before risky actions | Yes | Yes |
-| Stop it | Esc twice, or take the mouse | Esc twice, or move the mouse |
-| Ignores other voices | Not stated | **Yes** |
-
-<sub>Skydive details from [OpenAI's announcement](https://openai.com/index/meet-skydive/), checked December 17, 2026. Soul AI is not affiliated with OpenAI.</sub>
-
----
-
 ## Quick start
 
 You need **Windows 10/11**, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js 22+](https://nodejs.org), and a microphone.
@@ -108,7 +90,6 @@ Pilot looks at up to 8 screens per request. For a long job it stops and asks; sa
 - 🐼 **Desktop companions.** Interactive floating companions (`Piko`, `Miso`, `Mochi`, `Kiki`) plus the **`soul`** terminal CLI and the in-app **`/about`** page.
 - 🏠 **Works offline.** Falls back automatically to a local [Ollama](https://ollama.com) model.
 - 🆓 **Any brain you like.** Free NVIDIA Nemotron and OpenRouter models by default, or your own key for Gemini, OpenAI, Claude, GLM, DeepSeek, or any OpenAI-compatible service.
-- 📱 **Telegram.** Send a text or voice note from your phone and get a voice reply back.
 - 🔴 **Looks the part.** A floating orb on your desktop and a full-screen HUD. Prefer a face? Say *"humanoid mode"*.
 
 <div align="center">
@@ -275,9 +256,6 @@ OPENROUTER_API_KEY=sk-or-xxxxxxxx
 # Optional: your name. Swapped in on THIS PC only, never sent to a cloud model.
 ULTRON_CREATOR=YourName
 
-# Optional: Telegram bot (get a token from @BotFather)
-TELEGRAM_BOT_TOKEN=
-
 # Optional: Gmail read + draft (use a Google "App password", not your real password)
 GMAIL_ADDRESS=
 GMAIL_APP_PASSWORD=
@@ -355,8 +333,6 @@ Logs: `~/.openjarvis/desktop.log` (orb) and `~/.openjarvis/server.log` (server).
 
 ## FAQ
 
-**Is Pilot like OpenAI's Skydive?** Same idea: you say what you want and an AI operates your computer. Pilot is free, open source, and runs on Windows today; Skydive is part of paid ChatGPT plans and runs on macOS. See the [comparison](#pilot-vs-openai-skydive).
-
 **Will it pay for things on its own?** No. It asks for your "yes" before clicks that buy, send, delete, or install, and it never types passwords, PINs, or card numbers. Paying is yours.
 
 **Is it safe to leave on?** With Voice ID on, it answers only voices it recognises as yours. It stops when you press Esc twice or touch the mouse, and switches Pilot off after 5 quiet minutes. It still clicks real buttons, so watch it the first few times.
@@ -391,49 +367,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-<div align="center">
-
-### If you want AI that works for you and not a subscription, give it a ⭐
-
-[![Star History](https://api.star-history.com/svg?repos=PRUDHVI0143/ai_soul_v2&type=Date)](https://star-history.com/#PRUDHVI0143/ai_soul_v2&Date)
-
-</div>
-
----
-
 ## Credits & Attribution
 
-**Soul AI (`ai_soul_v2`)** builds on **[OpenUltron](https://github.com/codeWithNitish01/OpenUltron)** (copyright 2026 Nitish), which is a derivative work of **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)** created by the **[open-jarvis](https://github.com/open-jarvis)** organization at Stanford's **[Hazy Research](https://hazyresearch.stanford.edu/)** and **[Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([Stanford SAIL](https://ai.stanford.edu/)), as part of the [Intelligence Per Watt](https://www.intelligence-per-watt.ai/) research initiative.
+**Soul AI (`ai_soul_v2`)** builds on **[OpenUltron](https://github.com/codeWithNitish01/OpenUltron)** (copyright 2026 Nitish), a derivative work of **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)** (Stanford University — Hazy Research & Scaling Intelligence Lab) under the [Apache License 2.0](LICENSE); original copyright notices are preserved in [NOTICE](NOTICE).
 
-**OpenJarvis authors:** Jon Saad-Falcon, Avanika Narayan, Robby Manihani, Tanvir Bhathal, Herumb Shandilya, Hakki Orhun Akengin, Gabriel Bo, Andrew Park, Matthew Hart, Caia Costello, Chuan Li, Christopher Ré and Azalia Mirhoseini.
+Voice ID uses [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 (CC BY 4.0) via `onnxruntime`, and Vision Mode hand/object tracking uses Google MediaPipe (Apache 2.0) in a sandboxed iframe.
 
-**What comes from OpenJarvis:** the core framework (engine layer for Ollama/vLLM/cloud, agents, tools and registries, memory and storage backends, skills, connectors, channels, presets, eval suite, learning loop, Rust security crates, CLI, and base web/desktop UI).
-
-**What upstream OpenUltron added:** the voice assistant layer and Pilot (desktop orb and tray app, offline wake word, holographic HUD, Pilot mode, OmniRoute free-model engine with local fallback, assistant brain and tools, voice synthesis, Telegram voice notes, secret redaction, and telemetry removal).
-
-**What Soul AI (`ai_soul_v2`) adds:** Soul rebranding, upgraded Vision Mode (direct-answer fast path, prompt-injection isolation, honest error handling, unmirrored tracking alignment, Mirror toggle, Spacebar capture), verified Windows backend maintenance tasks (Recycle Bin API check/empty, honest temp cleanup, DNS flush, clipboard clear, startup apps, top RAM apps), desktop companions (`Piko`, `Miso`, `Mochi`, `Kiki`), the `soul` CLI, and the in-app `/about` page.
-
-This project is a derivative work used under the [Apache License 2.0](LICENSE); the original copyright notices are preserved in [NOTICE](NOTICE). If you use the framework in research, please cite the original OpenJarvis paper:
-
-```bibtex
-@misc{saadfalcon2026openjarvispersonalaipersonal,
-      title={OpenJarvis: Personal AI, On Personal Devices},
-      author={Jon Saad-Falcon and Avanika Narayan and Robby Manihani and Tanvir Bhathal and Herumb Shandilya and Hakki Orhun Akengin and Gabriel Bo and Andrew Park and Matthew Hart and Caia Costello and Chuan Li and Christopher Ré and Azalia Mirhoseini},
-      year={2026},
-      eprint={2605.17172},
-      archivePrefix={arXiv},
-      primaryClass={cs.LG},
-      url={https://arxiv.org/abs/2605.17172},
-}
-```
-
-Voice ID uses the [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 speaker model trained on VoxCeleb ([model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM), CC BY 4.0), run locally with onnxruntime.
-
-Vision Mode hand/object tracking uses [Google MediaPipe](https://developers.google.com/mediapipe) (Apache 2.0) inside a sandboxed iframe.
-
-Pilot mode's one-command-per-line design was inspired by [Freefall](https://github.com/walidboulanouar/freefall) (MIT) by Walid Boulanouar.
-
-Soul AI is an independent project and is not affiliated with or endorsed by the OpenJarvis authors, OpenAI, NVIDIA, OpenRouter, or OmniRoute. Skydive is a product of OpenAI.
+Soul AI is an independent project and is not affiliated with or endorsed by OpenJarvis, NVIDIA, OpenRouter, or OmniRoute.
 
 ## License
 
