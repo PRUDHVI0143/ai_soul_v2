@@ -109,8 +109,11 @@ Soul AI includes **Piko** (`src/ultron/piko/`), an always-on-top transparent Ele
 | **Mochi** | Shiba | Dance, Ball, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch |
 | **Kiki** | Kitten | Dance, Yarn, Peekaboo, Hops, Butterfly, Nap, Wave, Stretch |
 
+- **How to display Piko:**
+  - **Desktop app & tray:** Launching `Start Soul.cmd` displays the floating companion automatically; toggle **Floating widget** or switch characters (**Piko**, **Miso**, **Mochi**, **Kiki**, or **Soul orb**) from the system tray menu.
+  - **Terminal CLI:** Run `soul companion piko` (or `/companion piko` inside `Soul Terminal.cmd`), and check `visible=on|off` with `soul status`.
+  - **Standalone & preview:** Run `src/ultron/piko/Start.cmd` for the standalone Electron widget, or open `src/ultron/piko/index.html` in a browser to preview all characters and moves.
 - **Controls:** Drag to move anywhere on screen, click for a heart / open chat, or right-click to switch companions, change size (`128`, `200`, or `300` px), preview states, or toggle 15-second autoplay.
-- **Standalone / CLI:** Launch directly with `src/ultron/piko/Start.cmd` or manage via `soul` CLI (`soul companion ...` / `soul status`).
 
 ---
 

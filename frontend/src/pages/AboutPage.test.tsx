@@ -31,6 +31,9 @@ describe('AboutPage', () => {
     expect(html).toContain('Miso');
     expect(html).toContain('Mochi');
     expect(html).toContain('Kiki');
+    expect(html).toContain('How to display Piko on screen');
+    expect(html).toContain('Start Soul.cmd');
+    expect(html).toContain('soul companion piko');
     expect(html).toContain('Apache License 2.0');
     expect(html).toContain('OpenUltron');
     expect(html).toContain('OpenJarvis');

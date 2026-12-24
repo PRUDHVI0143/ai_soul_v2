@@ -353,6 +353,35 @@ export function AboutPage() {
             ))}
           </div>
 
+          <div
+            className="rounded-lg p-3.5 space-y-1.5"
+            style={{
+              background: 'var(--color-bg-secondary)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
+            <div className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
+              How to display Piko on screen
+            </div>
+            <ul className="text-xs space-y-1 leading-relaxed list-disc pl-4" style={{ color: 'var(--color-text-secondary)' }}>
+              <li>
+                <strong>Desktop app &amp; tray:</strong> Double-click <code className="font-mono">Start Soul.cmd</code> to
+                launch Piko automatically; use the system tray menu (<strong>Floating widget</strong> / <strong>Companion</strong>)
+                to show, hide, or switch between Piko, Miso, Mochi, Kiki, and the orb.
+              </li>
+              <li>
+                <strong>Terminal CLI:</strong> Run <code className="font-mono">soul companion piko</code> (or{' '}
+                <code className="font-mono">/companion piko</code> in <code className="font-mono">Soul Terminal.cmd</code>)
+                and check visibility anytime with <code className="font-mono">soul status</code>.
+              </li>
+              <li>
+                <strong>Standalone &amp; preview:</strong> Launch <code className="font-mono">src/ultron/piko/Start.cmd</code>{' '}
+                for the standalone Electron widget, or open <code className="font-mono">src/ultron/piko/index.html</code>{' '}
+                in any browser to preview all characters, states, and moves.
+              </li>
+            </ul>
+          </div>
+
           <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-tertiary)' }}>
             Controls: drag to move, click for a heart / open chat, or right-click to switch characters,
             resize, preview states, or toggle autoplay.
